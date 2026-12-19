@@ -36,9 +36,9 @@ async function has(person, text) {
 
 function link({ nameplate, secret }) {
   const { session, account } = people.bo.device
-  const started = Date.now()
+  const started = performance.now()
   session.on('watch-link', (view) => {
-    say({ link: view.state, t: Date.now() - started })
+    say({ link: view.state, t: Math.round(performance.now() - started) })
     if (view.state === 'asking') account.answerWatchLink(true)
   })
   account.createWatchLink({ nameplate, secret })
@@ -47,19 +47,19 @@ function link({ nameplate, secret }) {
 
 async function prekey({ writer }) {
   const key = b4a.from(writer, 'hex')
-  const started = Date.now()
+  const started = performance.now()
   const times = {}
   for (const name of ['ana', 'bo']) {
     const view = roomOf(people[name]).base.view
     await until(() => view.get('@capy/prekeys', { writer: key }), name + ' takes the prekey')
-    times[name] = Date.now() - started
+    times[name] = Math.round(performance.now() - started)
   }
   say({ prekey: times })
 }
 
 async function write({ n }) {
   const { device: ana, roomId } = people.ana
-  const started = Date.now()
+  const started = performance.now()
   let last = null
   for (let i = 0; i < n; i++) {
     const text = 'Ana ' + i + ': about the review on Thursday'
@@ -74,7 +74,14 @@ async function write({ n }) {
     await until(() => synced(people[name].device), name + ' on the blind peer', 120000)
   }
   const photoSha = sha(fs.readFileSync(photo))
-  say({ wrote: { n, last, photo: { id: photoId, sha: photoSha }, t: Date.now() - started } })
+  say({
+    wrote: {
+      n,
+      last,
+      photo: { id: photoId, sha: photoSha },
+      t: Math.round(performance.now() - started)
+    }
+  })
 }
 
 async function offline({ names = ['bo', 'ana'] } = {}) {
@@ -83,11 +90,11 @@ async function offline({ names = ['bo', 'ana'] } = {}) {
 }
 
 async function online({ name }) {
-  const started = Date.now()
+  const started = performance.now()
   const person = people[name]
   person.device = await device(net, name)
   await until(() => person.device.account._live.get(person.roomId), name + ' opens the room')
-  say({ online: name, t: Date.now() - started })
+  say({ online: name, t: Math.round(performance.now() - started) })
 }
 
 async function post({ text }) {
@@ -99,20 +106,30 @@ async function post({ text }) {
 
 async function seen({ id, voice = false }) {
   const room = roomOf(people.ana)
-  const started = Date.now()
+  const started = performance.now()
   let message = null
   let listed = 0
+  let listedAt = 0
   await until(
     async () => {
       const messages = await room.getMessages({ limit: 50 })
       message = messages.find((one) => one.id === id)
-      if (message && !listed) listed = Date.now()
+      if (message && !listed) {
+        listed = Date.now()
+        listedAt = performance.now()
+      }
       return message && (voice || !message.locked)
     },
     'Ana opens ' + id,
     120000
   )
-  const out = { id, listed, opened: Date.now(), waited: listed - started, text: message.text }
+  const out = {
+    id,
+    listed,
+    opened: Date.now(),
+    waited: Math.round(listedAt - started),
+    text: message.text
+  }
   if (voice) {
     let parts = null
     await until(async () => (parts = await room.clipParts(id)).parts.length > 0, 'its pieces')
@@ -124,7 +141,7 @@ async function seen({ id, voice = false }) {
     }
     out.sha = sha(b4a.concat(bytes))
     out.meta = (await room.getClip(id)).meta
-    out.read = Date.now() - listed
+    out.read = Math.round(performance.now() - listedAt)
   }
   say({ seen: out })
 }

@@ -20,6 +20,10 @@
     "http": {
       "bare": "bare-http1",
       "default": "http"
+    },
+    "perf_hooks": {
+      "bare": "bare-performance",
+      "default": "perf_hooks"
     }
   },
   "scripts": {
@@ -61,6 +65,7 @@
     "bare-http1": "^4.6.3",
     "bare-link": "^5.0.0",
     "bare-pack": "^3.4.0",
+    "bare-performance": "^2.1.2",
     "blind-peer": "^3.21.0",
     "brittle": "^4.6.1",
     "hyperdht": "^6.37.0",

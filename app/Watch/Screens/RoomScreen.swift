@@ -26,7 +26,7 @@ struct RoomScreen: View {
     var id: MediaCenter.Key { key }
   }
   @State private var focused = false // the reply was brought into view: the NEW MESSAGES line doesn't take it back
-  @State private var shownAt = Date() // while the room opens, rows that come in keep it at its newest
+  @State private var shownAt = ContinuousClock.now // while the room opens, rows that come in keep it at its newest
 
   var body: some View {
     let p = theme.palette
@@ -97,10 +97,10 @@ struct RoomScreen: View {
       .defaultScrollAnchor(.bottom)
       // stays at its newest while rows come in as it opens: for its first seconds only, never once someone reads
       .onChange(of: messages.last?.id) { _, _ in
-        guard focus == nil, firstUnread == nil, Date().timeIntervalSince(shownAt) < 3 else { return }
+        guard focus == nil, firstUnread == nil, ContinuousClock.now - shownAt < .seconds(3) else { return }
         reader.scrollTo("composer", anchor: .bottom)
       }
-      .onAppear { shownAt = Date() }
+      .onAppear { shownAt = .now }
       .task(id: focus?.id) {
         // watchOS opens its text input only on a tap: TextFieldLink has no way to open it from code
         if let focus {

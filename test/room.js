@@ -2,6 +2,7 @@ const test = require('brittle')
 const fs = require('fs')
 const path = require('path')
 const { EventEmitter } = require('events')
+const { performance } = require('perf_hooks')
 const b4a = require('b4a')
 const crypto = require('hypercore-crypto')
 const IdEnc = require('hypercore-id-encoding')
@@ -121,6 +122,8 @@ function resolved() {
 }
 
 async function until(fn, ms = 2000) {
-  const start = Date.now()
-  while (!fn() && Date.now() - start < ms) await new Promise((resolve) => setTimeout(resolve, 10))
+  const start = performance.now()
+  while (!fn() && performance.now() - start < ms) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
 }

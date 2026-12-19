@@ -24,7 +24,7 @@ final class Client {
   private var suspended = false
   private var inFlight = 0 // sends and replies: the worklet isn't suspended under them
   private var stopped = false // the last worklet stopped: the next one is told the APNs token again
-  private var restartedAt = Date.distantPast
+  private var restartedAt: ContinuousClock.Instant?
   private var token: String?
   private var polling: Task<Void, Never>?
   private var pushFailed = false {
@@ -74,8 +74,8 @@ final class Client {
     if linking { model?.link = .failed(reason: String(localized: "The link was stopped: start again")) }
     settle()
     // once in 30 s at most, so a worklet that stops as it starts doesn't loop
-    if !backgrounded, model?.phase == .linked, Date().timeIntervalSince(restartedAt) > 30 {
-      restartedAt = Date()
+    if !backgrounded, model?.phase == .linked, restartedAt.map({ ContinuousClock.now - $0 > .seconds(30) }) ?? true {
+      restartedAt = .now
       Task { await reconnect() }
     }
   }

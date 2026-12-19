@@ -1,6 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 const http = require('http')
+const { performance } = require('perf_hooks')
 const createTestnet = require('hyperdht/testnet')
 const DHT = require('hyperdht')
 const Hyperswarm = require('hyperswarm')
@@ -122,12 +123,12 @@ function synced(person) {
 }
 
 async function until(fn, what, ms = 60000) {
-  const start = Date.now()
+  const start = performance.now()
   while (!(await fn())) {
-    if (Date.now() - start > ms) throw new Error('timed out: ' + what)
+    if (performance.now() - start > ms) throw new Error('timed out: ' + what)
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
-  return Date.now() - start
+  return performance.now() - start
 }
 
 function noop() {}
