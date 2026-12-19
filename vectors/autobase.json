@@ -1,0 +1,216 @@
+{
+  "meta": {
+    "what": "autobase writer blocks",
+    "generator": "capy-watch/vectors",
+    "date": "2026-11-05",
+    "node": "v24.21.0",
+    "modules": {
+      "hypercore": "11.39.0",
+      "hypercore-crypto": "3.7.0",
+      "compact-encoding": "3.5.2",
+      "flat-tree": "1.13.0",
+      "blind-push": "1.0.2",
+      "autobase": "7.28.2",
+      "corestore": "7.15.0",
+      "sodium-native": "5.2.0",
+      "keet-identity-key": "3.2.0"
+    },
+    "capyWorker": "1.0.12"
+  },
+  "writers": [
+    {
+      "manifestVersion": 1,
+      "bootstrap": "2353cc3ed6b59d98bf1acf7a31cb01138677fb04d9f95b5f25483a79bef9a0c2",
+      "encryptionKey": "49ccaa0888afcf0a3d135900cfa6433ef8a1ecc0cb45492880d355207adacfdc",
+      "writer": {
+        "key": "2353cc3ed6b59d98bf1acf7a31cb01138677fb04d9f95b5f25483a79bef9a0c2",
+        "discoveryKey": "49250d53b2104cdb9ba0a73e85c8f4709e4e0118796c36f021c90a316626af9e",
+        "manifest": "0100000101004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb3b3fc07475074b83b995e73596473c0d0978ba0de61d6632c8db28652a3037f3",
+        "length": 5
+      },
+      "blocks": [
+        {
+          "index": 0,
+          "raw": "bb1b32006a8171d4287ea858fe8b839c5f18d607a85e000eca97bd0accb70a32f62da0c8156266ad5e7b78968a8de5fac9b44cc9d3444f2d3dc1615732dcbc6105e85b2d1886936e3a1913849efff6e0c5d3a83dd4de29",
+          "plain": "02000128abd51ad04f537da10d8f1b6c3ca0f4737826be2148b22cadf01c010313032f923d26632aff0a6160022102bc6c9d8faabcde2f8fedd92eed022e88e2c4c90c925075ded8cf6b23add60cea",
+          "oplog": {
+            "version": 2,
+            "heads": [],
+            "batch": 1,
+            "value": "abd51ad04f537da10d8f1b6c3ca0f4737826be2148b22cadf01c010313032f923d26632aff0a6160",
+            "checkpoint": false,
+            "digest": {
+              "pointer": 0,
+              "key": "bc6c9d8faabcde2f8fedd92eed022e88e2c4c90c925075ded8cf6b23add60cea"
+            },
+            "optimistic": false,
+            "trace": false
+          },
+          "keyId": 3564208490,
+          "type": 187
+        },
+        {
+          "index": 1,
+          "raw": "7f30ab8508961d329c8c66e09ca5892fda9bab2ba3b176db5cc90ce8b93b4427ae4c84b9742f95d14f38bd0b00a0ded52cdc89af6337cc073e8513788079489bcca04309021cb4d32eddd94e0093834d13a393f297b34dde3fda7a408727e200566fd88488a969011b85808bbb3b03b599ba79448befdd44ea305a21f0bc298a7482470a64a5e89d8c36da4db31f9ddc9f296c71614027c800d96e9d5e53f991155d57fcd24137d69c3b09915945d0b8fc57e375da86daa173cc1fe8fb63dabab04d46b6552c5297f057ff368f69385360e9543264c72d106e02bc10942b9550c83aebcf4f277523f912a97f9f95ec920937f52f47792658a0281b4e980abeba74ef68ff577a2d9e57c9c3295ba3e80a880ea416a6a74090c271834314e67f085459c3",
+          "plain": "02012353cc3ed6b59d98bf1acf7a31cb01138677fb04d9f95b5f25483a79bef9a0c201012918131e6d2af87ac057dc7aae504b9be9b10aad8a457b9a89c7e9435f2bbccb4395e299da2cc3446d4703c8070289aa12ca5b30fd7830d13d28aa5cc93571f034d494523cc9026a2a367e38ba16bb5a5d3dac069effec46cc3d3a886b101fc70ef095ae456cab74c6100d892c010502fabdb0bcc340946fb75bba8c553ea5f8d1409724c4519f149d37302f85698c77a45aedd0de268bd2c6f9a2cf822849056e590704440623979453f6d6fcca950c000102d94e16520657d8ac23bbd6217513f7038dc5907e33081252d59f5d06a6029e0fe859e33cf872b188ed6a3230cd40a1b24f7076dc752bc9fa8238facdad24b10802020101",
+          "oplog": {
+            "version": 2,
+            "heads": [
+              {
+                "key": "2353cc3ed6b59d98bf1acf7a31cb01138677fb04d9f95b5f25483a79bef9a0c2",
+                "length": 1
+              }
+            ],
+            "batch": 1,
+            "value": "18131e6d2af87ac057dc7aae504b9be9b10aad8a457b9a89c7e9435f2bbccb4395e299da2cc3446d47",
+            "checkpoint": true,
+            "digest": {
+              "pointer": 1,
+              "key": null
+            },
+            "optimistic": false,
+            "trace": false
+          },
+          "keyId": 840799752,
+          "type": 127
+        },
+        {
+          "index": 4,
+          "raw": "4f13793007159c371dd28f8a64a00d9d9cd0813413b57807d7cbf3bfe7c4c06ce6ac772b34ef11fb6cf3a3d44040239d7dfa32061518a27247d73fc6d28bef497c2452907f50b7c877d44b53dd624d69b6b2f976345a1ec4ee2b3eb81af759871c7a77306fe4525af1938fd002e5376bbee43afc2cb84d50c4100249f3bc53edc8c2a3a4cc127f4c3f6535892917d0ebf66f930b65ed331932bb2a8f5d32ce1342c114bbb14a39c6977c82580a88b293d36051e998d8401376baea6346d019eda15ea0902fb302712a191b783126caf5ac6ce91f91f06a6c36db5c6a8a94b8ad050cd01eb24e71f99b25419852a337a3d9af86e63b14a33384cb4a71ac61398f448b46811d8c89f1af651e18b3ca9e914802bcf8492bdc6913c576bbe4be4be101b87c06ee061ee80939bc33",
+          "plain": "02012353cc3ed6b59d98bf1acf7a31cb01138677fb04d9f95b5f25483a79bef9a0c204012c5cf3c2e3dd084b423ec57f736be8507b2669d383fa9071ce2dc4e1c346724940469d8fb31f74639a34a178df0bc807021b3b46f4dff1b07ba377c9e172752ef8e0e85fb5d0fb27467be823dcbc3123f6e65ad1a281908ed99bb5a848062a0f494c34e0a8b75c29150aca1c7ff5c69d050b02fabdb0bcc340946fb75bba8c553ea5f8d1409724c4519f149d37302f85698c77a45aedd0de268bd2c6f9a2cf822849056e590704440623979453f6d6fcca950c000102ba61e6497e9aef2184aeb507929c56b7069bb3aa805fe4e8cc87ba5b30ba82904ce880f8d0de5d3e830130fbf240f691af1f883c7d99083c9528ffc57be2ca0d05020104050208070000",
+          "oplog": {
+            "version": 2,
+            "heads": [
+              {
+                "key": "2353cc3ed6b59d98bf1acf7a31cb01138677fb04d9f95b5f25483a79bef9a0c2",
+                "length": 4
+              }
+            ],
+            "batch": 1,
+            "value": "5cf3c2e3dd084b423ec57f736be8507b2669d383fa9071ce2dc4e1c346724940469d8fb31f74639a34a178df",
+            "checkpoint": true,
+            "digest": {
+              "pointer": 4,
+              "key": null
+            },
+            "optimistic": false,
+            "trace": true
+          },
+          "keyId": 932975879,
+          "type": 79
+        }
+      ],
+      "push": {
+        "identity": "946f3d7c18f240dc9c05f26bdd7e6237eec99c384904f167cd8ec626fa7adf74",
+        "kind": "message",
+        "pushKey": "b6f2dbd820d8734519b3a45a1f0bf52f60a2bad7c509c8aa8442c48a9ba4c04b",
+        "sealed": "0544143e49d49553c94bb17fdfd5ea4145884a201e3625f9a849d8a1ec4b303f7a9798914156379834d6f71367da3b4ecfeca151e00ae25b50e1349bffb5197b0d0de2472bbf35a7c0679b7c8c3d0d6c36be378d8cc98cea5716fdf407b60616fcef35b203e2a93a01299188ce8615de6d5d45fd6eee28afa2de557a4e55a32080c2c878423a04501b82be6d8f41fa8c2165ae326eb3a49c4c61aaaeb399a62ed73d4ba62df23ec43bcda37f44027cf04cdde510ed2b8fdbaad72a66217b10ab94af096e2c4961993d49f7122ba3b3a721a3b37963b5978074dfab9d2099733a52f50be5b379d5aeee717c97233e182b7c6d4f5044786fe0b3c05c465e1a39e0527112c101b9d4c01075737f21dfad9fc4265bd68892cf049e39eb5c69343d575c2a8fd50ff9081c1000f6ea1257389faba45e012f1d1f5ceba092da9cfd4e06c33f03b22da307cdb65135e0d12397943799931adc88c134c15a0013f39c8b4e9dde432367975cea646af6ffd2fd9cb45178dfad7ea7bed8e7d11bcef85e27482a95f741eac78b97fc2e82d2936c3f6d260d54d10d9fb0b98014e2eaed458a0bb4bc919160af330f87268ba7a8eb619eeaa6b43f2b02c31790a4b15e66d76751d0094c558944d368a8bcc3d8a8a6e45ff6dc94a6705aa773a5c8945057304dbc0e8a263c3ac094cb619ba33a159a381fde50d487992ef7fb7b532d396130ea2b319de2c21ba4a14cf8e8974efd079eeef2a11d26cc1b4b4d6b88a57a7358004ee0ece6fb684974398e0cd0224c497a42afcf56",
+        "expected": {
+          "js": "accepts",
+          "length": 5,
+          "block": {
+            "index": 4,
+            "value": "4f13793007159c371dd28f8a64a00d9d9cd0813413b57807d7cbf3bfe7c4c06ce6ac772b34ef11fb6cf3a3d44040239d7dfa32061518a27247d73fc6d28bef497c2452907f50b7c877d44b53dd624d69b6b2f976345a1ec4ee2b3eb81af759871c7a77306fe4525af1938fd002e5376bbee43afc2cb84d50c4100249f3bc53edc8c2a3a4cc127f4c3f6535892917d0ebf66f930b65ed331932bb2a8f5d32ce1342c114bbb14a39c6977c82580a88b293d36051e998d8401376baea6346d019eda15ea0902fb302712a191b783126caf5ac6ce91f91f06a6c36db5c6a8a94b8ad050cd01eb24e71f99b25419852a337a3d9af86e63b14a33384cb4a71ac61398f448b46811d8c89f1af651e18b3ca9e914802bcf8492bdc6913c576bbe4be4be101b87c06ee061ee80939bc33"
+          }
+        }
+      }
+    },
+    {
+      "manifestVersion": 2,
+      "bootstrap": "c572b55d29ebc57adf381af15ac1d792ae409c10f4a9754a468e5a1871381993",
+      "encryptionKey": "cca15d3bee10beaf138d17d7b846498eb86edf5e201d31e2faf47a78d8bf0f95",
+      "writer": {
+        "key": "c572b55d29ebc57adf381af15ac1d792ae409c10f4a9754a468e5a1871381993",
+        "discoveryKey": "1c93643fc409dd2a7e13cea0b09e26a9fe4e82ee95b2df497f3b4b827c605ef5",
+        "manifest": "0200000101004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb908c6024e9bbf7f7572c8fdb0373d04273ddba99a745af258b9885d15b9c463e",
+        "length": 5
+      },
+      "blocks": [
+        {
+          "index": 0,
+          "raw": "01c4088f00000000fdca0a788e1751f57cdfb3f7df0633d7c87cb86ad0100ab314a4a92cd469457f38a090d850d576857ae5355ec37302bf5dc36b7a2d0777ba3b28ffdae4e013fb65de5ba84957a2de9eb8410af9613b",
+          "plain": "020001287d152b14fe3cb2783a5366a3d906eb43b56f618e13e21883199ed7ab0fc1cc917d479edd8d68f199022102c2286a6192ac2d0f571b4f51306b877f4e560e306d3bc639f04632906e16ff82",
+          "oplog": {
+            "version": 2,
+            "heads": [],
+            "batch": 1,
+            "value": "7d152b14fe3cb2783a5366a3d906eb43b56f618e13e21883199ed7ab0fc1cc917d479edd8d68f199",
+            "checkpoint": false,
+            "digest": {
+              "pointer": 0,
+              "key": "c2286a6192ac2d0f571b4f51306b877f4e560e306d3bc639f04632906e16ff82"
+            },
+            "optimistic": false,
+            "trace": false
+          },
+          "keyId": 0,
+          "type": 1
+        },
+        {
+          "index": 1,
+          "raw": "01c9db1f00000000fcdc4e91be66e2e3adbdb481199e4853193cf64de91238613def8b2794d6b0c146a176a066ebcbfc32abbfe19b96373be00f78575f87253c3880df95375b6e7d2777c6f3a9093891a6c41227f65b29643809b349ed32834964a7a11a91fe811927c401299ae9a66ea777668ba73ca191298a9f0aea7a396db7264fd8f933281ce49f8a2589aa5eb2f86846d0f18ff5efc50c15216ce74ac82a4c7c3b64beaf861ead72767b2733171408a8feb34a7b4a684d427b131dbf3509978a73f89a6eb5f3ed68ce1c044f4950b668c42bdbb73da8389d03d19d6a9be3526a404115247d6806d9d1daadcc62906ecfd8a38ecea4c4a0ebdc77d3631745937e03dc41c4e35a48fe5961336edd75b73594f27e8aa0ff85013d8f95e065a584eb",
+          "plain": "0201c572b55d29ebc57adf381af15ac1d792ae409c10f4a9754a468e5a187138199301012999850db1a18ed02ae808316e5333fbea6d440fbd4cf4eea39ef55d3041bf43740a9a15eeb5d09e130803c8070233fb2ab498b9590922fbe1056aa1db2a9d54ca1e8bc2aa84b7a53d490a3abfec4b05c6d5bf4c95ef2c729f4733a311a854f9bf6a8a8837fd2fb60d100fc37f010502865f7dcade36ab4c3866aef6730947022254f4deb2657b07b597457b5e1d533b7c1e655d0f0264775e898c6d5f4dfe27984f1fb9c04ad3746a62cc4c0729db0b000102029321f3526f2e54691ac07caec117e05bd601e626e942b26d31971da32aa545629df2c7266dc89d4542f90b2add35de48b979d4759cf1179bce67ddfa6f240c02020101",
+          "oplog": {
+            "version": 2,
+            "heads": [
+              {
+                "key": "c572b55d29ebc57adf381af15ac1d792ae409c10f4a9754a468e5a1871381993",
+                "length": 1
+              }
+            ],
+            "batch": 1,
+            "value": "99850db1a18ed02ae808316e5333fbea6d440fbd4cf4eea39ef55d3041bf43740a9a15eeb5d09e1308",
+            "checkpoint": true,
+            "digest": {
+              "pointer": 1,
+              "key": null
+            },
+            "optimistic": false,
+            "trace": false
+          },
+          "keyId": 0,
+          "type": 1
+        },
+        {
+          "index": 4,
+          "raw": "01a0676c000000005abac7b580724e8f27fd680db1ea1551e39e1231007f777540538c99d222b969f52c69aaee217f7d61718879680735b7f2feaa19606535475d9bfb791b67585d42fe51f1c7109c65bc844290b777eea77e7f7cca4862f845aadb456271cbe3f116afa6c88d4523905b9e1b0e63604bd6a1c5a424bad044a858fc0cc29ee78bf50cc6a51d2cf1532f7fbb5b0f03de4f42ce6c5540e298a9a56f0e25424c1031f76314a3f8728664f21364982c81a826c8ee3c641b435ef4abf77d4226f01f96eb2df1fe3f4573e34eff0ca3252266dd2aebb3b722fafd966872ae4b08c4e73e8a00b6b57a583d2de38540a422eb76ab0aab3801a65383765f07490b6f1d90672ec4b051ec6fbe8dff02e5b8edc2c7d95ff4766a1a532ddc66c04910f447cf6c51913b36b1",
+          "plain": "0201c572b55d29ebc57adf381af15ac1d792ae409c10f4a9754a468e5a187138199304012c624ab983721be6f5b3fe9503b23d37383cc7e64be68b59d4a35dfea93442ca155a2e20c3832e9a5db477ff1a0bc807025adbf1966dae83e7b68bc73f6225b458c7dd1c010a974e87be24da9b5faa269dc0b187b3ada2f0863558f1e4c92a4fd87f5fa45f20ac9cb42db733b64d520f060b02865f7dcade36ab4c3866aef6730947022254f4deb2657b07b597457b5e1d533b7c1e655d0f0264775e898c6d5f4dfe27984f1fb9c04ad3746a62cc4c0729db0b0001022bda88fa1f316cb18a7955ba8106aa5419884c576bb0cd1890ab1fd96c90e565b88d76757d556366f069af79cad71fb728617d82223ee4a6401da6bc267fa00105020104050208070000",
+          "oplog": {
+            "version": 2,
+            "heads": [
+              {
+                "key": "c572b55d29ebc57adf381af15ac1d792ae409c10f4a9754a468e5a1871381993",
+                "length": 4
+              }
+            ],
+            "batch": 1,
+            "value": "624ab983721be6f5b3fe9503b23d37383cc7e64be68b59d4a35dfea93442ca155a2e20c3832e9a5db477ff1a",
+            "checkpoint": true,
+            "digest": {
+              "pointer": 4,
+              "key": null
+            },
+            "optimistic": false,
+            "trace": true
+          },
+          "keyId": 0,
+          "type": 1
+        }
+      ],
+      "push": {
+        "identity": "946f3d7c18f240dc9c05f26bdd7e6237eec99c384904f167cd8ec626fa7adf74",
+        "kind": "message",
+        "pushKey": "7e14441c11e66a75a2553cc1d60b83292b67251af45cf8563623393f5c1d91b0",
+        "sealed": "7d10ccff926db788740860615ca2c3b4f65390b723d7af2738c1a3bcf704622561bbab9ea2cd75e49658d4e5845ad7f7a3f7c40d7aaf20b6491b5ca74fd37a633fa0b184b966b67ff5bf6a8d98b8ab120ca6efc097b3383358805efa2d3197f181840fe66e5bb530d4554659f3c22cbacb634196202647ded2128c832b13f56acacaddf7cf6f91170739c4850dd35ebac325abaf86eac24eb133a4f3c86de3d3b96573c278fadc9931480e0a661de9cc60bb03f1d1bc23f64b03c73e2cff65bf486575abfb990b86acb6635c3199ab83a235d7ac30129c1c8ed97550a7fb9c458a29d786b06032e3b2eb7a3e584442a835e25a7b1b6f66d66c03a5e08dfd9afe541fda6a20ada9eb974393a8e97662313b4a7f26f1b3d9e95e382920034641df96a01d3f88c54f01dfc01d933417b2c4cd3e2c503c16d4fd53df360508a9dbb36feedaa4eb4d9f54673754367c37a1cf5a68c31b20ddb29138bb1d5c2d728a17d98ee7ce77fbfdf75b7bc1d8ac3da27ddcc476783fbae16630a12ffcf0854c2b0c0bcd2e2c0e49ee9e593fc24562017b167b07e53390af74b807e0c67c61eaed75cef1ed9b394c9504e356bf4686408d13398c5db9944ee680d5280a5f63cfadf8a54b91d07a29649bc65263f1e912c1be408097815648f06275810f6ad06b14f2de1ae94691209e2b1b34299abee7ec0a6a50e2ae280cd89d5f69e70db4c24abee93f66845dca7242f937b0b9d2cdab43801539e6ebb1a193ebbb9dd8d2379a2216a22b628b0d31ee36dd031ccd3b59584a0b",
+        "expected": {
+          "js": "accepts",
+          "length": 5,
+          "block": {
+            "index": 4,
+            "value": "01a0676c000000005abac7b580724e8f27fd680db1ea1551e39e1231007f777540538c99d222b969f52c69aaee217f7d61718879680735b7f2feaa19606535475d9bfb791b67585d42fe51f1c7109c65bc844290b777eea77e7f7cca4862f845aadb456271cbe3f116afa6c88d4523905b9e1b0e63604bd6a1c5a424bad044a858fc0cc29ee78bf50cc6a51d2cf1532f7fbb5b0f03de4f42ce6c5540e298a9a56f0e25424c1031f76314a3f8728664f21364982c81a826c8ee3c641b435ef4abf77d4226f01f96eb2df1fe3f4573e34eff0ca3252266dd2aebb3b722fafd966872ae4b08c4e73e8a00b6b57a583d2de38540a422eb76ab0aab3801a65383765f07490b6f1d90672ec4b051ec6fbe8dff02e5b8edc2c7d95ff4766a1a532ddc66c04910f447cf6c51913b36b1"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+node_modules/
+/package-lock.json
+coverage
+.DS_Store
+*.p8
+*.pem
+service-account*.json
+# what ./build.sh makes
+/build/
+/vendor/
+/app/addons/
+/app/*.bundle
+/app/*.xcodeproj/
+DerivedData/
+/proof/bare/
+xcuserdata/

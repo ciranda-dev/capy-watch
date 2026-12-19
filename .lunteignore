@@ -1,0 +1,7 @@
+# what ./build.sh makes, and a checkout of Bare
+/build/
+/vendor/
+/app/addons/
+/app/*.bundle
+DerivedData/
+/proof/bare/

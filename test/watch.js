@@ -1,0 +1,367 @@
+const test = require('brittle')
+const fs = require('fs')
+const path = require('path')
+const { EventEmitter } = require('events')
+const b4a = require('b4a')
+const crypto = require('hypercore-crypto')
+const Hyperblobs = require('hyperblobs')
+const Watch = require('..')
+const { startNet, device, synced, until } = require('./helpers/net')
+
+const fetch = globalThis.fetch || require('bare-fetch')
+const SLOW = { timeout: 300000 }
+const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', name))
+// what the desktop's MediaRecorder made of speech.wav, and the same speech's length and bars
+const recorded = JSON.parse(fixture('voice-desktop.json')).pieces.map((piece) =>
+  b4a.from(piece, 'base64')
+)
+const { duration, waveform } = JSON.parse(fixture('voice-watch.meta.json'))
+const measured = { duration, waveform }
+
+// Ana owns a room, Bruno joined it; Bruno's words device links a watch
+async function linked(t) {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const ana = await device(net, 'ana')
+  await ana.session.create({ name: 'Ana', look: 1 })
+  const bruno = await device(net, 'bruno')
+  await bruno.session.create({ name: 'Bruno', look: 3 })
+  const roomId = await ana.account.addRoom('Design', { at: Date.now() })
+  const [{ invite }] = await ana.account.getRooms()
+  const brunoRoom = await bruno.account.joinRoom(invite)
+
+  const storage = path.join(root, 'watch')
+  const watch = new Watch(storage, {
+    relay: net.relay,
+    fetch,
+    blindPeers: [net.blindPeer],
+    members: false
+  })
+  await watch.ready()
+  const states = []
+  const { code, label, done } = watch.startLink({ onstate: (state) => states.push(state) })
+  bruno.session.on('watch-link', (view) => {
+    if (view.state === 'asking') bruno.account.answerWatchLink(true)
+  })
+  bruno.account.createWatchLink(code)
+  const result = await done
+  return { net, ana, bruno, roomId, brunoRoom, watch, storage, result, states, label }
+}
+
+// A voice message as the desktop sends one: the message, its pieces as they are recorded, its end
+async function speak(person, roomId, { end = true } = {}) {
+  const clipId = await person.account.startClip(roomId, { kind: 'voice' })
+  for (const piece of recorded) await person.account.addClipChunk(roomId, clipId, piece)
+  if (end) await person.account.endClip(roomId, clipId, measured)
+  return clipId
+}
+
+test(
+  'should read, hear and write in a room with every other device of the account off',
+  SLOW,
+  async (t) => {
+    const { net, ana, bruno, roomId, brunoRoom, watch, storage, result, states, label } =
+      await linked(t)
+    t.alike(result.statuses, [0], 'its writer in the room')
+    t.ok(watch.linked)
+    t.alike(states, ['dialed', 'matched', 'asked', 'welcome', 'adding'], 'each step of the link')
+    t.ok(/^Watch · [a-z0-9]{6}$/.test(label), 'how the account lists it')
+    const writer = [...watch.rooms.values()][0].writer.key
+    for (const [person, id] of [
+      [ana, roomId],
+      [bruno, brunoRoom]
+    ]) {
+      const room = person.account._room(id)
+      await until(
+        () => room.base.view.get('@capy/prekeys', { writer }),
+        person.name + ' takes its prekey'
+      )
+    }
+
+    for (let i = 0; i < 5; i++) await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() })
+    const file = await ana.account.addFilePath(
+      roomId,
+      path.join(__dirname, '..', 'vectors', 'fixtures', 'photo.jpg')
+    )
+    await ana.account.addFiles(roomId, { text: 'the board', files: [file] })
+    await speak(ana, roomId)
+    await bruno.account.addMessage(brunoRoom, 'Bruno from his Mac', { at: Date.now() })
+    for (const person of [ana, bruno]) {
+      await until(() => synced(person), person.name + ' on the blind peer')
+    }
+    await watch.close()
+    await bruno.close()
+    await ana.close()
+
+    // the watch alone, started again: only the blind peer has the room
+    const alone = new Watch(storage, {
+      relay: net.relay,
+      fetch,
+      blindPeers: [net.blindPeer],
+      members: false
+    })
+    t.teardown(() => alone.close())
+    await alone.ready()
+    const room = [...alone.rooms.values()][0]
+    t.is(room.name, 'Design')
+    t.absent(room.muted)
+    const page = await room.page({ limit: 6 })
+    t.alike(
+      page.map((m) => m.text),
+      ['Bruno from his Mac', 'Voice message', 'the board', 'Ana 4', 'Ana 3', 'Ana 2'],
+      'the newest page, each opened with its copy for this watch'
+    )
+    t.alike(
+      page.map((m) => m.name),
+      ['Bruno', 'Ana', 'Ana', 'Ana', 'Ana', 'Ana'],
+      'each by its author’s name in the room'
+    )
+    const photo = page.find((m) => m.files)
+    t.alike(await room.file(photo.id), fixture('photo.jpg'), 'the photo, from its own core')
+    const spoken = page.find((m) => m.kind === 'voice')
+    t.alike(
+      room.voiceOf(spoken),
+      { ...measured, bytes: b4a.concat(recorded).byteLength, state: 'ready' },
+      'the voice message, whole, as every device holds it'
+    )
+    t.alike(await room.voice(spoken.id), b4a.concat(recorded), 'and its WebM, from its own core')
+
+    // Ana again: what she writes comes to the watch, and what the watch writes to her
+    const back = await device(net, 'ana')
+    t.teardown(() => back.close())
+    const heard = new Promise((resolve) => room.once('message', resolve))
+    await until(() => back.account._live.get(roomId), 'Ana opens the room')
+    await back.account.addMessage(roomId, 'Are you on your way?', { at: Date.now() })
+    t.is((await heard).text, 'Are you on your way?', 'heard and opened')
+
+    const anaRoom = back.account._room(roomId)
+    const listed = async (id) => (await anaRoom.getMessages({ limit: 20 })).find((m) => m.id === id)
+    const { id, held } = await alone.send(room.id, 'On the train')
+    t.ok(held, 'a blind peer has it before it says sent')
+    await until(async () => (await listed(id))?.text === 'On the train', 'Ana lists it')
+    const voice = fixture('voice-watch.webm')
+    const meta = JSON.parse(fixture('voice-watch.meta.json'))
+    const { id: voiceId } = await alone.sendVoice(room.id, voice, meta)
+    let parts = null
+    await until(
+      async () => (parts = await anaRoom.clipParts(voiceId)).parts.length > 0,
+      'its pieces'
+    )
+    const bytes = []
+    for (const part of parts.parts) {
+      const blobs = new Hyperblobs(part.core.session())
+      bytes.push(await blobs.get(part.blob, { timeout: 30000 }))
+      await blobs.close()
+    }
+    t.alike(b4a.concat(bytes), voice, 'Ana has the voice message as the watch recorded it')
+    t.is((await anaRoom.getClip(voiceId)).meta.duration, meta.duration)
+
+    await alone.erase()
+    t.absent(fs.existsSync(storage), 'erased')
+    const again = new Watch(storage, { relay: net.relay, fetch, blindPeers: [net.blindPeer] })
+    t.teardown(() => again.close())
+    await again.ready()
+    t.absent(again.linked, 'and to be linked again')
+  }
+)
+
+test('should stop a link that is cancelled', SLOW, async (t) => {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const watch = new Watch(path.join(root, 'watch'), { relay: net.relay, fetch })
+  t.teardown(() => watch.close())
+  await watch.ready()
+  const { expires, done, cancel } = watch.startLink()
+  t.ok(expires > Date.now() + 9 * 60 * 1000, 'for ten minutes')
+  await cancel()
+  t.is((await done).gone, 'closed')
+  t.absent(watch.linked)
+})
+
+test('should end the link on a wrong code', SLOW, async (t) => {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const bruno = await device(net, 'bruno')
+  t.teardown(() => bruno.close())
+  await bruno.session.create({ name: 'Bruno', look: 3 })
+  const watch = new Watch(path.join(root, 'watch'), {
+    relay: net.relay,
+    fetch,
+    blindPeers: [net.blindPeer]
+  })
+  t.teardown(() => watch.close())
+  await watch.ready()
+  const { code, done } = watch.startLink()
+  const wrong = new Promise((resolve) =>
+    bruno.session.on('watch-link', (view) => view.state === 'wrong' && resolve())
+  )
+  const secret = code.secret[0] === 'A' ? 'B' + code.secret.slice(1) : 'A' + code.secret.slice(1)
+  bruno.account.createWatchLink({ nameplate: code.nameplate, secret })
+  const result = await done
+  await wrong
+  t.ok(result.wrong || result.gone === 'burnt', 'the watch hears it')
+  t.absent(watch.linked, 'and keeps nothing')
+})
+
+test('should keep what changes after the link, and its own messages', SLOW, async (t) => {
+  const { net, ana, bruno, roomId, brunoRoom, watch, storage } = await linked(t)
+  t.teardown(() => ana.close())
+  t.teardown(() => bruno.close())
+  const room = [...watch.rooms.values()][0]
+  const writer = room.writer.key
+  await until(
+    () => ana.account._room(roomId).base.view.get('@capy/prekeys', { writer }),
+    'Ana takes its prekey'
+  )
+  const before = room.writers.size
+  const keptBefore = room.data.writers.length
+  const ids = []
+  for (let i = 0; i < 3; i++) {
+    ids.push(await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() }))
+  }
+  await until(async () => (await room.page()).length === 3, 'the watch reads them')
+
+  const carla = await device(net, 'carla')
+  t.teardown(() => carla.close())
+  await carla.session.create({ name: 'Carla', look: 2 })
+  const [{ invite }] = await ana.account.getRooms()
+  const carlaRoom = await carla.account.joinRoom(invite)
+  await until(() => room.writers.size === before + 1, 'the watch follows her writer')
+  await until(async () => {
+    const { base } = carla.account._room(carlaRoom)
+    await base.update() // a view read just after the join, alone, doesn't see it under Bare
+    return base.view.get('@capy/prekeys', { writer })
+  }, 'Carla takes its prekey')
+  const heard = new Promise((resolve) => room.once('message', resolve))
+  await carla.account.addMessage(carlaRoom, 'Carla here', { at: Date.now() })
+  t.is((await heard).text, 'Carla here', 'what she writes, heard and opened')
+
+  const said = []
+  room.on('message', (m) => m.kind === 'voice' && said.push(room.voiceOf(m).state))
+  const clipId = await speak(ana, roomId, { end: false })
+  await until(() => said.length === 1, 'her voice message heard as it records')
+  await ana.account.endClip(roomId, clipId, measured)
+  await until(() => said.length === 2, 'and again once it ends')
+  t.alike(said, ['incomplete', 'ready'])
+
+  await ana.account.deleteMessage(roomId, ids[0])
+  // not his: the account refuses it, apply would too, and so must the watch
+  await bruno.account._room(brunoRoom).deleteMessage(ids[1])
+  const { id, held } = await watch.send(room.id, 'From the watch')
+  t.ok(held, 'a blind peer has it before it says sent')
+  t.ok(await room.publish(Date.now() + 2 * 24 * 60 * 60 * 1000), 'a new prekey a day')
+  for (const person of [ana, bruno, carla]) {
+    await until(() => synced(person), person.name + ' on the blind peer')
+  }
+  await until(() => room.held({ wait: 0 }), 'its prekey on the blind peer')
+  await watch.close()
+
+  const kept = JSON.parse(fs.readFileSync(path.join(storage, 'watch.json'), 'utf8')).rooms[0]
+  t.is(kept.writers.length, keptBefore + 1, 'her writer kept')
+  t.is(kept.mine.prekeys.length, 2, 'both its prekeys kept')
+
+  const alone = new Watch(storage, { relay: net.relay, fetch, blindPeers: [net.blindPeer] })
+  t.teardown(() => alone.close())
+  await alone.ready()
+  const dht = alone.dht
+  net.restartRelay()
+  await until(() => alone.dht !== dht && !alone.dht.destroyed, 'a new session through the relay')
+  const page = await [...alone.rooms.values()][0].page()
+  const texts = page.map((m) => m.text)
+  t.ok(texts.includes('Carla here'), 'hers after a restart')
+  t.ok(texts.includes('From the watch'), 'its own, opened after a restart')
+  t.is(page.find((m) => m.id === id)?.locked, false)
+  t.absent(texts.includes('Ana 0'), 'deleted by its author')
+  t.ok(texts.includes('Ana 1'), 'not deleted by someone else')
+})
+
+test('should end the link when the other device declines it', SLOW, async (t) => {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const bruno = await device(net, 'bruno')
+  t.teardown(() => bruno.close())
+  await bruno.session.create({ name: 'Bruno', look: 3 })
+  await bruno.account.addRoom('Design', { at: Date.now() })
+  const storage = path.join(root, 'watch')
+  const watch = new Watch(storage, { relay: net.relay, fetch, blindPeers: [net.blindPeer] })
+  t.teardown(() => watch.close())
+  await watch.ready()
+  const { code, done } = watch.startLink()
+  bruno.session.on('watch-link', (view) => {
+    if (view.state === 'asking') bruno.account.answerWatchLink(false)
+  })
+  bruno.account.createWatchLink(code)
+  const result = await done
+  t.is(result.refused, 'declined', 'the watch hears it')
+  t.absent(watch.linked)
+  t.absent(fs.existsSync(path.join(storage, 'watch.json')), 'and keeps nothing')
+})
+
+// A watch whose relay never answers: what it does on its own, with no network
+async function offline(t) {
+  const storage = path.join(await t.tmp(), 'watch')
+  const watch = new Watch(storage, { relay: 'http://127.0.0.1:1', fetch: () => new Promise(noop) })
+  await watch.ready()
+  return { watch, storage }
+}
+
+test('should keep a prekey that fails to publish from failing the link', async (t) => {
+  const { watch } = await offline(t)
+  t.teardown(() => watch.close())
+  const room = new EventEmitter()
+  room.publish = () => Promise.reject(new Error('disk full'))
+  room.close = () => Promise.resolve()
+  watch.rooms.set('room', room)
+  await t.execution(watch._publish(), 'nobody listens yet')
+  const heard = new Promise((resolve) => room.once('error', resolve))
+  await watch._publish()
+  t.is((await heard).message, 'disk full', 'and said once the app listens')
+})
+
+test('should keep nothing of a link whose rooms fail to open', async (t) => {
+  const { watch, storage } = await offline(t)
+  t.teardown(() => watch.close())
+  const room = (id, members) => ({
+    id,
+    name: 'Design',
+    key: crypto.randomBytes(32),
+    encryptionKey: crypto.randomBytes(32),
+    topic: crypto.randomBytes(32),
+    members,
+    writers: [],
+    prekeys: []
+  })
+  const welcome = {
+    identity: crypto.randomBytes(32),
+    lineage: null,
+    account: crypto.randomBytes(32),
+    encryptionKey: crypto.randomBytes(32),
+    since: Date.now(),
+    rooms: [room('design', []), room('broken', null)]
+  }
+  const result = { statuses: [0, 0], writers: [{ room: 0 }, { room: 1 }], welcome }
+  const linking = { device: crypto.keyPair(), account: crypto.randomBytes(32) }
+  await t.exception.all(watch._linked(result, linking))
+  t.absent(watch.linked, 'not linked, as the link said')
+  t.is(watch.rooms.size, 0, 'no room left open')
+  t.absent(fs.existsSync(path.join(storage, 'watch.json')), 'and nothing kept')
+})
+
+test('should write nothing back once erased', async (t) => {
+  const { watch, storage } = await offline(t)
+  watch.state = { rooms: [] }
+  const saves = []
+  for (let i = 0; i < 200; i++) saves.push(watch._save().catch(noop))
+  const erased = watch.erase()
+  saves.push(watch._save().catch(noop)) // as a room's publish asks while it closes
+  await erased
+  await fs.promises.mkdir(storage, { recursive: true }) // as the next watch's open makes it again
+  await Promise.all(saves)
+  t.absent(fs.existsSync(path.join(storage, 'watch.json')))
+})
+
+function noop() {}

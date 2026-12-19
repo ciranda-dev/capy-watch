@@ -1,0 +1,17 @@
+--- a/port/stack_trace.cc	2026-12-14 10:05:42
++++ b/port/stack_trace.cc	2026-12-14 10:05:42
+@@ -4,9 +4,13 @@
+ //  (found in the LICENSE.Apache file in the root directory).
+ //
+ #include "port/stack_trace.h"
++
++#ifdef __APPLE__
++#include <TargetConditionals.h>
++#endif
+ 
+ #if !(defined(ROCKSDB_BACKTRACE) || defined(OS_MACOSX)) || defined(CYGWIN) || \
+-    defined(OS_SOLARIS) || defined(OS_WIN)
++    defined(OS_SOLARIS) || defined(OS_WIN) || (defined(TARGET_OS_WATCH) && TARGET_OS_WATCH)
+ 
+ // noop
+ 

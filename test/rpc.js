@@ -1,0 +1,157 @@
+const test = require('brittle')
+const fs = require('fs')
+const path = require('path')
+const { EventEmitter } = require('events')
+const b4a = require('b4a')
+const Watch = require('..')
+const { serve } = require('../app/rpc')
+const { topics } = require('../lib/push')
+const { startNet, device, synced, until } = require('./helpers/net')
+
+const fetch = globalThis.fetch || require('bare-fetch')
+const SLOW = { timeout: 300000 }
+
+// The app's end of the worklet's IPC: call() and the events heard
+function app(t, open, opts) {
+  const ipc = new EventEmitter()
+  const replies = new Map()
+  const events = []
+  let next = 0
+  ipc.write = (line) => {
+    const message = JSON.parse(line)
+    if (message.event) events.push(message)
+    else replies.get(message.id)(message)
+  }
+  const server = serve(ipc, open, opts)
+  t.teardown(() => server.close())
+  return {
+    server,
+    events,
+    send: (text) => ipc.emit('data', b4a.from(text)),
+    // a request in two chunks, split inside the first character of `inside`
+    split(request, inside) {
+      const id = ++next
+      const bytes = b4a.from(JSON.stringify({ id, ...request }) + '\n')
+      const at = bytes.indexOf(b4a.from(inside)) + 2
+      return new Promise((resolve) => {
+        replies.set(id, resolve)
+        ipc.emit('data', bytes.subarray(0, at))
+        ipc.emit('data', bytes.subarray(at))
+      })
+    },
+    call(method, params) {
+      const id = ++next
+      return new Promise((resolve) => {
+        replies.set(id, resolve)
+        ipc.emit('data', b4a.from(JSON.stringify({ id, method, params }) + '\n'))
+      })
+    }
+  }
+}
+
+test('should link, list, read, write and erase over the rpc', SLOW, async (t) => {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const ana = await device(net, 'ana')
+  t.teardown(() => ana.close())
+  await ana.session.create({ name: 'Ana', look: 1 })
+  const roomId = await ana.account.addRoom('Design', { at: Date.now() })
+  await ana.account.addMessage(roomId, 'Before the watch', { at: Date.now() })
+
+  const storage = path.join(root, 'watch')
+  const options = { relay: net.relay, fetch, blindPeers: [net.blindPeer], members: false }
+  const pushed = []
+  const push = (token, topics) => pushed.push([token, topics])
+  const watch = app(t, () => new Watch(storage, options), { push })
+
+  t.alike(await watch.call('state'), { id: 1, result: { linked: false } })
+  t.is((await watch.call('nope')).error, 'No such method: nope')
+  watch.send('not json\n')
+  t.is(watch.events.pop().data.message, 'A request that isn’t JSON')
+
+  const token = 'ab'.repeat(32)
+  t.alike((await watch.call('registerPush', { token })).result, {})
+  t.alike(pushed.pop(), [token, []], 'no topics before the link')
+
+  await watch.call('startLink')
+  t.alike((await watch.call('cancelLink')).result, {})
+  await until(() => watch.events.some((e) => e.data?.state === 'cancelled'), 'cancelled')
+  watch.events.length = 0
+
+  const { result: code } = await watch.call('startLink')
+  t.ok(/^\d{4}$/.test(code.nameplate) && code.secret.length === 6, 'a code to show')
+  ana.session.on('watch-link', (view) => {
+    if (view.state === 'asking') ana.account.answerWatchLink(true)
+  })
+  ana.account.createWatchLink({ nameplate: code.nameplate, secret: code.secret })
+  await until(() => watch.events.some((e) => e.data?.state === 'linked'), 'linked')
+  const steps = watch.events.filter((e) => e.event === 'link').map((e) => e.data.state)
+  t.alike(steps, ['dialed', 'matched', 'asked', 'welcome', 'adding', 'linked'])
+  t.alike(watch.events.find((e) => e.data?.state === 'linked').data.data, {
+    label: code.label,
+    rooms: 1
+  })
+
+  await until(() => pushed.length > 0, 'the topics told')
+  t.alike(pushed.pop(), [token, topics(watch.server.watch.state).map((t) => t.topic)])
+
+  const { result: rooms } = await watch.call('rooms')
+  t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1 }])
+  const anaRoom = ana.account._room(roomId)
+  const writer = watch.server.watch.room(roomId).writer.key
+  await until(() => anaRoom.base.view.get('@capy/prekeys', { writer }), 'Ana takes its prekey')
+  await ana.account.addMessage(roomId, 'After the link', { at: Date.now() })
+  await until(() => synced(ana), 'Ana on the blind peer')
+  const { result: page } = await watch.call('page', { room: roomId, limit: 10 })
+  t.alike(
+    page.map((m) => [m.text, m.locked, m.name, m.mine]),
+    [
+      ['After the link', false, 'Ana', true],
+      [null, true, 'Ana', true]
+    ],
+    'what came before the watch has no copy for it'
+  )
+
+  const text = 'Já vou 👋'
+  const request = { method: 'send', params: { room: roomId, text } }
+  const { result: sent } = await watch.split(request, '👋')
+  t.ok(sent.held, 'held by a blind peer')
+  t.alike((await watch.call('held', { room: roomId })).result, { held: true }, 'and says so after')
+  await until(
+    async () =>
+      (await anaRoom.getMessages({ limit: 10 })).some((m) => m.id === sent.id && m.text === text),
+    'Ana reads it whole, though its chunk ended inside a character'
+  )
+
+  const fixtures = path.join(__dirname, '..', 'vectors', 'fixtures')
+  const webm = fs.readFileSync(path.join(fixtures, 'voice-watch.webm'))
+  const { duration, waveform } = JSON.parse(
+    fs.readFileSync(path.join(fixtures, 'voice-watch.meta.json'))
+  )
+  const voice = { room: roomId, webm: b4a.toString(webm, 'base64'), duration, waveform }
+  const { result: spoken } = await watch.call('sendVoice', voice)
+  const { result: newest } = await watch.call('page', { room: roomId, limit: 1 })
+  const whole = { duration, waveform, bytes: webm.byteLength, state: 'ready' }
+  t.alike(newest[0].voice, whole, 'its voice message, whole')
+  const { result: played } = await watch.call('voice', { room: roomId, message: spoken.id })
+  t.is(played.data, voice.webm, 'and its WebM, to play')
+
+  t.alike((await watch.call('reconnect')).result, {}, 'nothing to do while its session lives')
+  t.alike((await watch.call('erase')).result, {})
+  t.alike((await watch.call('state')).result, { linked: false })
+  t.alike(pushed.pop(), [token, []], 'no topics once erased')
+})
+
+test('should say a request that isn’t an object is no request', async (t) => {
+  const watch = { rooms: new Map(), linked: false, ready: resolved, close: resolved }
+  const ipc = app(t, () => watch)
+  ipc.send('null\n')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  t.is(ipc.events.pop()?.data.message, 'A request that isn’t an object')
+  t.alike((await ipc.call('state')).result, { linked: false }, 'and answers the next')
+})
+
+function resolved() {
+  return Promise.resolve()
+}

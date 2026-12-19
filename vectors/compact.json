@@ -1,0 +1,301 @@
+{
+  "meta": {
+    "what": "compact-encoding subset",
+    "generator": "capy-watch/vectors",
+    "date": "2026-11-05",
+    "node": "v24.21.0",
+    "modules": {
+      "hypercore": "11.39.0",
+      "hypercore-crypto": "3.7.0",
+      "compact-encoding": "3.5.2",
+      "flat-tree": "1.13.0",
+      "blind-push": "1.0.2",
+      "autobase": "7.28.2",
+      "corestore": "7.15.0",
+      "sodium-native": "5.2.0",
+      "keet-identity-key": "3.2.0"
+    },
+    "capyWorker": "1.0.12"
+  },
+  "uint": [
+    {
+      "n": 0,
+      "hex": "00"
+    },
+    {
+      "n": 1,
+      "hex": "01"
+    },
+    {
+      "n": 127,
+      "hex": "7f"
+    },
+    {
+      "n": 252,
+      "hex": "fc"
+    },
+    {
+      "n": 253,
+      "hex": "fdfd00"
+    },
+    {
+      "n": 255,
+      "hex": "fdff00"
+    },
+    {
+      "n": 256,
+      "hex": "fd0001"
+    },
+    {
+      "n": 65535,
+      "hex": "fdffff"
+    },
+    {
+      "n": 65536,
+      "hex": "fe00000100"
+    },
+    {
+      "n": 4294967295,
+      "hex": "feffffffff"
+    },
+    {
+      "n": 4294967296,
+      "hex": "ff0000000001000000"
+    },
+    {
+      "n": 1099511627783,
+      "hex": "ff0700000000010000"
+    },
+    {
+      "n": 9007199254740991,
+      "hex": "ffffffffffffff1f00"
+    }
+  ],
+  "uint64": [
+    {
+      "n": 0,
+      "hex": "0000000000000000"
+    },
+    {
+      "n": 1,
+      "hex": "0100000000000000"
+    },
+    {
+      "n": 127,
+      "hex": "7f00000000000000"
+    },
+    {
+      "n": 252,
+      "hex": "fc00000000000000"
+    },
+    {
+      "n": 253,
+      "hex": "fd00000000000000"
+    },
+    {
+      "n": 255,
+      "hex": "ff00000000000000"
+    },
+    {
+      "n": 256,
+      "hex": "0001000000000000"
+    },
+    {
+      "n": 65535,
+      "hex": "ffff000000000000"
+    },
+    {
+      "n": 65536,
+      "hex": "0000010000000000"
+    },
+    {
+      "n": 4294967295,
+      "hex": "ffffffff00000000"
+    },
+    {
+      "n": 4294967296,
+      "hex": "0000000001000000"
+    },
+    {
+      "n": 1099511627783,
+      "hex": "0700000000010000"
+    },
+    {
+      "n": 9007199254740991,
+      "hex": "ffffffffffff1f00"
+    }
+  ],
+  "uint32": [
+    {
+      "n": 0,
+      "hex": "00000000"
+    },
+    {
+      "n": 1,
+      "hex": "01000000"
+    },
+    {
+      "n": 255,
+      "hex": "ff000000"
+    },
+    {
+      "n": 65536,
+      "hex": "00000100"
+    },
+    {
+      "n": 4294967295,
+      "hex": "ffffffff"
+    }
+  ],
+  "string": [
+    {
+      "s": "",
+      "hex": "00"
+    },
+    {
+      "s": "a",
+      "hex": "0161"
+    },
+    {
+      "s": "hello",
+      "hex": "0568656c6c6f"
+    },
+    {
+      "s": "olá, tudo bem?",
+      "hex": "0f6f6cc3a12c207475646f2062656d3f"
+    },
+    {
+      "s": "日本語",
+      "hex": "09e697a5e69cace8aa9e"
+    },
+    {
+      "s": "capy 🦫",
+      "hex": "096361707920f09fa6ab"
+    },
+    {
+      "s": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "hex": "fd2c01787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+    }
+  ],
+  "buffer": [
+    {
+      "value": "",
+      "hex": "00"
+    },
+    {
+      "value": "07",
+      "hex": "0107"
+    },
+    {
+      "value": "c17121e8ea53e343c520c6ff32cedd7bda0d5bc78c0997a07a54afc8161bb813ed8547bb9cd4d9feb9c23752900b530518b2ae980ff54cfa69b06d821dbd278f3b936f9791f71916f2f7f9971c54aa6419f78433b9f9853d507aa3e92834e122f8bb4980d8e2debf7fdd3c967045fdfab554837e88627587d3aa250e1ee10fb647bc863638b90d2a2977a967460eac66f8bf6f2b409e5de3522783df3af80ef625ceb1ac25179169f36892df5a12e5133dd725b4254a74570066975b0c04571af9440f8ffa95fe547c33ace395c2c1528f26fe6c62abfa17595281df5350bb6e525b7dda4d16613d0b3702a4b2a319b3333cd654f0674b393f0893f0c15948e5bd4ae3fa1872a8647730035a7b62360fdcbf7e161923c184287da89feff0815de02893ae81e794f2b977f08d",
+      "hex": "fd2c01c17121e8ea53e343c520c6ff32cedd7bda0d5bc78c0997a07a54afc8161bb813ed8547bb9cd4d9feb9c23752900b530518b2ae980ff54cfa69b06d821dbd278f3b936f9791f71916f2f7f9971c54aa6419f78433b9f9853d507aa3e92834e122f8bb4980d8e2debf7fdd3c967045fdfab554837e88627587d3aa250e1ee10fb647bc863638b90d2a2977a967460eac66f8bf6f2b409e5de3522783df3af80ef625ceb1ac25179169f36892df5a12e5133dd725b4254a74570066975b0c04571af9440f8ffa95fe547c33ace395c2c1528f26fe6c62abfa17595281df5350bb6e525b7dda4d16613d0b3702a4b2a319b3333cd654f0674b393f0893f0c15948e5bd4ae3fa1872a8647730035a7b62360fdcbf7e161923c184287da89feff0815de02893ae81e794f2b977f08d"
+    }
+  ],
+  "optionalBuffer": [
+    {
+      "value": null,
+      "hex": "00"
+    },
+    {
+      "value": "010203",
+      "hex": "03010203"
+    }
+  ],
+  "uintArray": [
+    {
+      "list": [],
+      "hex": "00"
+    },
+    {
+      "list": [
+        1,
+        2,
+        300
+      ],
+      "hex": "030102fd2c01"
+    },
+    {
+      "list": [
+        4294967295,
+        0
+      ],
+      "hex": "02feffffffff00"
+    }
+  ],
+  "fixed32Array": [
+    {
+      "list": [
+        "ffd2bb45bd6edd450601f42d9e25d48caa862445b4106988519b2dcea318ab86",
+        "22dfa40d208b12d3c1e29c019ad81869b39acd4b8c7ce32bef173fd6a8e28f7e"
+      ],
+      "hex": "02ffd2bb45bd6edd450601f42d9e25d48caa862445b4106988519b2dcea318ab8622dfa40d208b12d3c1e29c019ad81869b39acd4b8c7ce32bef173fd6a8e28f7e"
+    }
+  ],
+  "invalid": [
+    {
+      "codec": "uint",
+      "hex": "",
+      "js": "throws"
+    },
+    {
+      "codec": "uint",
+      "hex": "fd01",
+      "js": "throws"
+    },
+    {
+      "codec": "uint",
+      "hex": "fe010203",
+      "js": "throws"
+    },
+    {
+      "codec": "uint",
+      "hex": "ff01020304050607",
+      "js": "throws"
+    },
+    {
+      "codec": "uint",
+      "hex": "ff0000000000002000",
+      "js": "throws"
+    },
+    {
+      "codec": "uint64",
+      "hex": "0000000000002000",
+      "js": "throws"
+    },
+    {
+      "codec": "uint64",
+      "hex": "01020304",
+      "js": "throws"
+    },
+    {
+      "codec": "buffer",
+      "hex": "05aabb",
+      "js": "throws"
+    },
+    {
+      "codec": "buffer",
+      "hex": "fdffff00",
+      "js": "throws"
+    },
+    {
+      "codec": "string",
+      "hex": "036162",
+      "js": "throws"
+    },
+    {
+      "codec": "optionalBuffer",
+      "hex": "02aa",
+      "js": "throws"
+    },
+    {
+      "codec": "uintArray",
+      "hex": "0301",
+      "js": "throws"
+    },
+    {
+      "codec": "uintArray",
+      "hex": "fe01001000",
+      "js": "throws"
+    }
+  ]
+}

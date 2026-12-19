@@ -1,0 +1,456 @@
+{
+  "meta": {
+    "what": "hashes and primitives",
+    "generator": "capy-watch/vectors",
+    "date": "2026-11-05",
+    "node": "v24.21.0",
+    "modules": {
+      "hypercore": "11.39.0",
+      "hypercore-crypto": "3.7.0",
+      "compact-encoding": "3.5.2",
+      "flat-tree": "1.13.0",
+      "blind-push": "1.0.2",
+      "autobase": "7.28.2",
+      "corestore": "7.15.0",
+      "sodium-native": "5.2.0",
+      "keet-identity-key": "3.2.0"
+    },
+    "capyWorker": "1.0.12"
+  },
+  "hash": [
+    {
+      "parts": [],
+      "out": "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+    },
+    {
+      "parts": [
+        "616263"
+      ],
+      "out": "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+    },
+    {
+      "parts": [
+        "61",
+        "6263"
+      ],
+      "out": "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+    },
+    {
+      "parts": [
+        "f5d11a9caa207df7aa7cb511d1f194b268a7930067f315e275da3b34ee8d34a9fd3841b4d84a90486708f0eb68694a727fd7c3e89ad877c53339a33c56894636416302df64afb978d104249d8add27666b721e18d4fa3f3f1fc2754f55cc5598675e2860e74e1dfa731108274ca2e02e092980405d4ba9d675c3f1fd139176ade1c096e711135976ab754767f796bbc605474ff2e46087db0386b4d340a6b02bb215bd492b89825552fa7755aa8dc5b0ba377f3d8421ad49a52ed9913bfbcd190c1a75952ed0be0db08f79f9a680104accee6bbae1181c9bbef1cb3e40dd5d09b35e68e83c924d9584fd4157b0fb47e06e6337e9b052e7b9065f84946b738dc8087221350ded2a10afb2084b8ad1869276c9d09cda1db80dabac83eee9a3d78919e7e357e9946956989b3a680624e7fa6b66081cd1dcd8de12a3b9fb2ee8636009ad08ef5ed651b4289a1727d4c19560894c63ca4cdd3f648018fdf49072522435992983f1fe5bb7f503cb533cb2012629ae30e04282aa5969796a725335b6aae29e97855bf86c8dfd559203a959c6472f41986cb44ded7dc767ee1f99e9b7c8cd22f15df394e3e98836b20fe98890a6b9c97444e74e7b472e8ec5a450e08f004d7ee323d1d8cb8c797c4057f26fc948bf0c23ef27e9882fbb1b538d6a96b930bc4887e08604f6a921cf0db181643332902c81ea1320d60e877bcfadc10d28c1cf0bc80d5fde8117b580d59512f83614368c7f53e7c2d789b1682c377b730c550362765138f2b0311363881665ed991f72b048025d4d0b0b57a2a51b2a12bc23645c76466ac3159566b37a77594b59e13f4cb22594c1f2f3d82920523a3675e5946752e374ec710e96ecf1d2b0126d4d0268e3d24fdb1f38180dd3daff61e92d485fb74d038d46a2c7f8c71b90ff66df7c9ef8b0061069a48e1d6d5ee30adc2ff3d571f207f880a0d15dd38031db6af629fc55ae7b7a0d405170b30b7f59df37f29f4ee3756472cbe3247724275d082c07a34280c60c3367b7f5b17340e70a72b310da3f5d83bdf846ea96f63802f5dac197b37b67d516a2a75b39bae05df75c449a604834af54ee251d3545c8b984defd5ef9e77eb1a6eac3e05d2e1fa830d0020574e1ffb894229559c2b919fe50647749b5685c1d7cf482d53010e69f3041fc36e640471bfcd764dde1e39bfc48f27484ac4844266972bf916219c27e225f6c1ed454aa84593f5786e165767df9c9b8c7a475e9d35b85b95427419cbd609d5918417407863d94edb4e3e68f67d9f0e2347804c6da15d14a043676dd39ab0524210054be25dd70a6009817dfe08caca07413ca7cda8d4f3c254565b750b8e2c1f0f68b09200e087bf23359a187259ed3301eba3348020db26901bc8a2d5b50ba36ab8b7b2e3d50"
+      ],
+      "out": "e7dec593c23b4ee5f90d28163904bc3cbf3f8de1f786ffcffd10510449037000"
+    },
+    {
+      "parts": [
+        "a33f36c06d3856e86e75c2e312a0ff2d9aa1d3e3201b2842c07091a82cb19484",
+        "446842e3529c30d0648e3353b288f679aab643aa1e733a586eb49f6b40b799e4",
+        "ac5e37e9e3"
+      ],
+      "out": "ee99968fb21daa5e207b58f714f0a10707054e617805d2b41268355ecca073ff"
+    }
+  ],
+  "discoveryKey": [
+    {
+      "key": "9b4b783071def687e40b1a6e6a35679aaf980d772be34d139949b00b3a1393f4",
+      "out": "d047b65746fa811dca11960c708a919b7da144382061aa04ce975b5c15b4d079"
+    },
+    {
+      "key": "840401408039e88c2c96bdf76457e54dcd486d660ae7c7ab27f10dde8628c51b",
+      "out": "f75061f561792c11241290542ee9f17a9e443e3962d54ea48f0494c477ac1546"
+    }
+  ],
+  "namespaces": [
+    {
+      "name": "hypercore",
+      "out": [
+        "9fac70b50ca14efc4e91c833b204e75b8b5aad8b5881bfc0adb5ef38a3275b9c",
+        "51812a2a359b50369536775df89e18e47740f3db72ac0ae70b29594c194dc316",
+        "0438492d02970cc13528ac0262bca0074e0926260256865accc0bf15bd79127d",
+        "e64b7108eacce47cfc61ac850568f55f8b15b82ec5ed78c4ec597b036e2a1498",
+        "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+        "9aedb6f1dea8487cc1e1698f97eb2f063f6db4c649695622e7b675e2ceafa6e9"
+      ]
+    },
+    {
+      "name": "blind-push",
+      "out": [
+        "ec18c30f661c08998bc7a8cc6ad960d4a7ab2ceae345b01b29223175506c07ed"
+      ]
+    },
+    {
+      "name": "autobase",
+      "out": [
+        "3418ef42d8d19fe32b0331940ec158444921fce7190236fbd6cb5460d431592a",
+        "0c246ba8c6b578479ac948d37bf94a7153a05321638b46534b5a7f8ff73b02d4",
+        "c388d1bc00239009be3dde0e4440ad3ca341376b89d95843ee541bc31bb94511",
+        "c58b8a445311431db5b05a24ca412fa081c56b033514f709c73169ae41177269"
+      ]
+    },
+    {
+      "name": "autobase/entropy",
+      "out": [
+        "a6fea3a8774fc9479c09e6b336fa1f726d90c71cdca949c1ff85ba64467bda5c",
+        "8ff9ad3044b26f6afc5cd0906277acf8ea77bb62400157a9181f6073fb07bc11"
+      ]
+    },
+    {
+      "name": "capy/push",
+      "out": [
+        "e2fece4487a5443a184b33c2d3c062a594e69b9321b7fb4691f69f143a73670e",
+        "47db1c1410570d86487f828dd5b4f219b32f48bfc5cb7e7d3fd54a031f9c64ae"
+      ]
+    }
+  ],
+  "leaf": [
+    {
+      "value": "",
+      "out": "5187b7a8021bf4f2c004ea3a54cfece1754f11c7624d2363c7f4cf4fddd1441e"
+    },
+    {
+      "value": "68656c6c6f20776f726c64",
+      "out": "9f1b578fd57a4df015493d2886aec9600eef913c3bb009768c7f0fb875996308"
+    },
+    {
+      "value": "193bcd19655b34861154f0c819d9aae9e12eb53b0dbee49e5edc5bde02bbd0918260640f111a6fc32f703dd01438e3165548a4b3b38331c1c1bb9550f66d8f98324b651c7a3fcaf7ed2c0035a89e9fbd041c770211f1c8484507474f72b78a5657791a4f94a958978a2463c27a8ca48593cd9bf80fb567e4fa61add14ae129750977289c4e136b7f01f9f1c28a9be9282f3e1893655b8977c045b05b4da7cda1b4b51c6483bfe54d18f505d5d7e3b3989c19b4589b160f01823c5ad4df44a71e3fccf8416e5d49972cf747a0ed270f7b02fbf68ce565c3968738e5c1851066c9333eaf84b826782e0b734a63e649a0af32338d0d4346f7e77380dacdf372fb6a8878fda98e9b6da8d28365f21513c1e0250793f5230810cf99c1623b1dbbc6626744f723a8e8a35a42e22227",
+      "out": "6ffa9c7602c05d7817255ba8b8b9a8914dc62196357ade75f64267f66f6aa149"
+    }
+  ],
+  "parent": [
+    {
+      "a": {
+        "index": 0,
+        "size": 5,
+        "hash": "f89eeb5ca734794a17219ff294d6eb2418c49f920a50e54fc92877b34d55cd80"
+      },
+      "b": {
+        "index": 2,
+        "size": 7,
+        "hash": "ffebc3eb7acbd47af8119c659f3c76b43d67d1d8924a81691c68385fdce43cad"
+      },
+      "out": "f12596d208e49d283e106a8caf4e3904dd75c4c1e05a36c566f0908d6f4e84de"
+    },
+    {
+      "a": {
+        "index": 2,
+        "size": 7,
+        "hash": "ffebc3eb7acbd47af8119c659f3c76b43d67d1d8924a81691c68385fdce43cad"
+      },
+      "b": {
+        "index": 0,
+        "size": 5,
+        "hash": "f89eeb5ca734794a17219ff294d6eb2418c49f920a50e54fc92877b34d55cd80"
+      },
+      "out": "f12596d208e49d283e106a8caf4e3904dd75c4c1e05a36c566f0908d6f4e84de"
+    },
+    {
+      "a": {
+        "index": 3,
+        "size": 100,
+        "hash": "a0a177d08b128757f7e84900a323acd711777ff375861e83b317465eb5f17ccb"
+      },
+      "b": {
+        "index": 11,
+        "size": 50,
+        "hash": "d95a9909c1d8f07fbdbe1b6686045b04da00d967e113dfe1a3cf893ba90fe794"
+      },
+      "out": "d7dfd7941c0f5a721d44180e21ca84482070ac500ff866eec453ebbc38a54fed"
+    }
+  ],
+  "tree": [
+    {
+      "roots": [
+        {
+          "index": 0,
+          "size": 1,
+          "hash": "706aedad9ad2b09a39adc6b25cad072658e7d161cf351a3a7a809bb4a1ca8468"
+        }
+      ],
+      "out": "26728c44b81f45b76c272609fb497eb4dec085d357989c16c359eeaebad171e7"
+    },
+    {
+      "roots": [
+        {
+          "index": 3,
+          "size": 4,
+          "hash": "0961d0bed4005f91e639851c61fc23b4415aa33a065ec5d3ced2139672df7dc8"
+        },
+        {
+          "index": 9,
+          "size": 2,
+          "hash": "4947bf9d2da094e036bcd0a312e1fe015a62f8720d3744d83b09c9f2e9136f19"
+        },
+        {
+          "index": 12,
+          "size": 1,
+          "hash": "c691315953d8ca562e1b2008509c1843fdc64683cf36e757dddca0ca129dfff1"
+        }
+      ],
+      "out": "ec601d11c2085613884ee54522be1f8a6de41fa50677cb373a84f8f89870517f"
+    }
+  ],
+  "treeSignable": [
+    {
+      "manifestHash": "689f200857a061c8487810ca13e6e325f80f09cce5ee72fcef5fb2c82b2238be",
+      "treeHash": "8316217f18e823702584b2a6c06a7c77dec3e0a0453faf90770a84075a6515c7",
+      "length": 1,
+      "fork": 0,
+      "out": "9fac70b50ca14efc4e91c833b204e75b8b5aad8b5881bfc0adb5ef38a3275b9c689f200857a061c8487810ca13e6e325f80f09cce5ee72fcef5fb2c82b2238be8316217f18e823702584b2a6c06a7c77dec3e0a0453faf90770a84075a6515c701000000000000000000000000000000"
+    },
+    {
+      "manifestHash": "465a76c444112dc266aee9752bacf9fc0ce553e16583d9c5e8fd24f49faddfb5",
+      "treeHash": "a5b0b9eef84f7ca08ef7af957e44c5bdac065f0660ba0c8a9e54e254b3bacb1e",
+      "length": 1099511627777,
+      "fork": 3,
+      "out": "9fac70b50ca14efc4e91c833b204e75b8b5aad8b5881bfc0adb5ef38a3275b9c465a76c444112dc266aee9752bacf9fc0ce553e16583d9c5e8fd24f49faddfb5a5b0b9eef84f7ca08ef7af957e44c5bdac065f0660ba0c8a9e54e254b3bacb1e01000000000100000300000000000000"
+    }
+  ],
+  "manifests": [
+    {
+      "name": "default-v1",
+      "encoded": "0100000101004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb9dd2b8deed775b48f8802a54959e30d6c7a8f930aaebcb2570c06969bbe96ea6",
+      "hash": "820cafb113aeda3ad8e2e3ca64500d57b367f7fe7652f8297f091b186ffc821a",
+      "decoded": {
+        "version": 1,
+        "hash": "blake2b",
+        "allowPatch": false,
+        "quorum": 1,
+        "signers": [
+          {
+            "signature": "ed25519",
+            "namespace": "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+            "publicKey": "9dd2b8deed775b48f8802a54959e30d6c7a8f930aaebcb2570c06969bbe96ea6"
+          }
+        ],
+        "prologue": null,
+        "linked": null,
+        "userData": null
+      }
+    },
+    {
+      "name": "v0-single",
+      "encoded": "000001004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb32810068d36b2f72f4ebadb6ff40846955c0a01b0207452e90784130be3c2a48",
+      "hash": "a5f2963fe0cb5251bf017ffbc2461a18189d503547c35fd1bc251797bcbb28dd",
+      "decoded": {
+        "version": 0,
+        "hash": "blake2b",
+        "allowPatch": false,
+        "quorum": 1,
+        "signers": [
+          {
+            "signature": "ed25519",
+            "namespace": "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+            "publicKey": "32810068d36b2f72f4ebadb6ff40846955c0a01b0207452e90784130be3c2a48"
+          }
+        ],
+        "prologue": null,
+        "linked": null,
+        "userData": null
+      }
+    },
+    {
+      "name": "v0-multi",
+      "encoded": "000002010203004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cbb99fa0a9136a076a2cbd52145a778338d18da8bbbfd126d3cfa1839b1f9051d4004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cbdae3d314b4304753f86b973871156009946a96496db991f21fab4350b25c75fa004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cbc7bf069b111cbb888f32347978a5365b327541ebcfdd42d1ce739b71fb1ba9fe",
+      "hash": "109fd000ab545b2e57d5dde71ffe14c9650edb664c584d9fdffbed3e7e2dd727",
+      "decoded": {
+        "version": 0,
+        "hash": "blake2b",
+        "allowPatch": true,
+        "quorum": 2,
+        "signers": [
+          {
+            "signature": "ed25519",
+            "namespace": "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+            "publicKey": "b99fa0a9136a076a2cbd52145a778338d18da8bbbfd126d3cfa1839b1f9051d4"
+          },
+          {
+            "signature": "ed25519",
+            "namespace": "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+            "publicKey": "dae3d314b4304753f86b973871156009946a96496db991f21fab4350b25c75fa"
+          },
+          {
+            "signature": "ed25519",
+            "namespace": "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+            "publicKey": "c7bf069b111cbb888f32347978a5365b327541ebcfdd42d1ce739b71fb1ba9fe"
+          }
+        ],
+        "prologue": null,
+        "linked": null,
+        "userData": null
+      }
+    },
+    {
+      "name": "v1-prologue-multi",
+      "encoded": "01030002020055159a642bd895ff877486150bab000ccd8072334aa6d515902e8fca43cad4c894188508a2a7f0acda10d6bc6d39c93428d01b84c38aa076d5d0527b3e08ac610055159a642bd895ff877486150bab000ccd8072334aa6d515902e8fca43cad4c84dd978cb10a25915511d56263c3f551b28403a26c68a76d452f68ae6d14449abf997044a7c7b07fe432e813914e4f51127eea47c559a7203ce4627db388d0a9d09",
+      "hash": "cb10a8cab39aee4fc3de94528daed1ccf16b53dccf2b520e31ae63ca2b79fda2",
+      "decoded": {
+        "version": 1,
+        "hash": "blake2b",
+        "allowPatch": true,
+        "quorum": 2,
+        "signers": [
+          {
+            "signature": "ed25519",
+            "namespace": "55159a642bd895ff877486150bab000ccd8072334aa6d515902e8fca43cad4c8",
+            "publicKey": "94188508a2a7f0acda10d6bc6d39c93428d01b84c38aa076d5d0527b3e08ac61"
+          },
+          {
+            "signature": "ed25519",
+            "namespace": "55159a642bd895ff877486150bab000ccd8072334aa6d515902e8fca43cad4c8",
+            "publicKey": "4dd978cb10a25915511d56263c3f551b28403a26c68a76d452f68ae6d14449ab"
+          }
+        ],
+        "prologue": {
+          "hash": "f997044a7c7b07fe432e813914e4f51127eea47c559a7203ce4627db388d0a9d",
+          "length": 9
+        },
+        "linked": null,
+        "userData": null
+      }
+    },
+    {
+      "name": "v2-linked-userdata",
+      "encoded": "020c000101004144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb23f3fb74bdf044e76cc53ad168f42590faa8ae326bbe9aabc250ca95820e4174011a72c2b562a739b576d6293e2f7d8c5fda1bcd7db27c3093913927a97434be2409757365722064617461",
+      "hash": "1de7585f6fa038d43a91585f2802695ed98dffb93179191a8c2574b8dc7c0294",
+      "decoded": {
+        "version": 2,
+        "hash": "blake2b",
+        "allowPatch": false,
+        "quorum": 1,
+        "signers": [
+          {
+            "signature": "ed25519",
+            "namespace": "4144eea531e483d54e0c14f4ca68e0644f355343ff6fcb0f005200e12cd747cb",
+            "publicKey": "23f3fb74bdf044e76cc53ad168f42590faa8ae326bbe9aabc250ca95820e4174"
+          }
+        ],
+        "prologue": null,
+        "linked": [
+          "1a72c2b562a739b576d6293e2f7d8c5fda1bcd7db27c3093913927a97434be24"
+        ],
+        "userData": "757365722064617461"
+      }
+    }
+  ],
+  "ed25519": [
+    {
+      "name": "valid",
+      "publicKey": "549a1b60d4c5e09f522e47d2b26e282572b4042e7b181c889447ea544f2b80e2",
+      "message": "612074726565207369676e61626c652c2066616b65",
+      "signature": "a662cd090d574b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2fe00535ca3854805b28ab4149b23f5b964391b48f70da61b8fabbdfae033a002",
+      "valid": true
+    },
+    {
+      "name": "flipped-signature",
+      "publicKey": "549a1b60d4c5e09f522e47d2b26e282572b4042e7b181c889447ea544f2b80e2",
+      "message": "612074726565207369676e61626c652c2066616b65",
+      "signature": "a662cd090d564b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2fe00535ca3854805b28ab4149b23f5b964391b48f70da61b8fabbdfae033a002",
+      "valid": false
+    },
+    {
+      "name": "other-message",
+      "publicKey": "549a1b60d4c5e09f522e47d2b26e282572b4042e7b181c889447ea544f2b80e2",
+      "message": "616e6f74686572206d657373616765",
+      "signature": "a662cd090d574b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2fe00535ca3854805b28ab4149b23f5b964391b48f70da61b8fabbdfae033a002",
+      "valid": false
+    },
+    {
+      "name": "non-canonical-s",
+      "publicKey": "549a1b60d4c5e09f522e47d2b26e282572b4042e7b181c889447ea544f2b80e2",
+      "message": "612074726565207369676e61626c652c2066616b65",
+      "signature": "a662cd090d574b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2ebd448b9bde85a5d8827acb7791dd4ce64391b48f70da61b8fabbdfae033a012",
+      "valid": false
+    },
+    {
+      "name": "identity-point-key",
+      "publicKey": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message": "612074726565207369676e61626c652c2066616b65",
+      "signature": "a662cd090d574b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2fe00535ca3854805b28ab4149b23f5b964391b48f70da61b8fabbdfae033a002",
+      "valid": false
+    },
+    {
+      "name": "zero-key",
+      "publicKey": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message": "612074726565207369676e61626c652c2066616b65",
+      "signature": "a662cd090d574b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2fe00535ca3854805b28ab4149b23f5b964391b48f70da61b8fabbdfae033a002",
+      "valid": false
+    },
+    {
+      "name": "short-signature",
+      "publicKey": "549a1b60d4c5e09f522e47d2b26e282572b4042e7b181c889447ea544f2b80e2",
+      "message": "612074726565207369676e61626c652c2066616b65",
+      "signature": "a662cd090d574b7468c51bc1d785ada32271a2ee1f10ccc903f8977b89fffbd2fe00535ca3854805b28ab4149b23f5b964391b48f70da61b8fabbdfae033a0",
+      "valid": false
+    }
+  ],
+  "xsalsa20": [
+    {
+      "key": "7e9bd9e10697382f9ced131bd3579d3c64d844c03cf03800a071d3f6d5c82556",
+      "nonce": "a5940f4caeaf903c5e9052e417a79affd9f8922e1ab4f24e",
+      "input": "85e131b7ded0678a6826b938d98ad47a283bd16130a6b01335dd0eaeb82381f3356ad94920c26a5918680070cb4303a7df72a5934df3aefe3d678d6115ef8b2e3454eb81dede27b5bbec3edf81",
+      "out": "eca0a11dc98c7c5cfa92fd68f4ebc180cee6228ed279893751696e9768e63b91992c3c4ae979fbc016edfa009785be11b0fa2b991e8921b5e6caf54aa8f269b0dbf7ab818a168ae8dd4f28f0a1"
+    }
+  ],
+  "secretbox": [
+    {
+      "key": "cc82f834425497dca7a504b83a73f6716bee31eafe7046a90340cb6f61854982",
+      "nonce": "4a0a8debae467de16a6c7fdb0fdd36379284aee63af8b688",
+      "message": "61207365616c65642070726f6f66207061796c6f61642c2066616b65",
+      "box": "dbd58ba1df3f6c03ebb06fed626e44cb1325daee15d9af7c420bf8603f66c69268f554eeef4479f36717a883"
+    }
+  ],
+  "blindingKey": [
+    {
+      "roomKey": "819dd53fe3bdcd31c89e58d805adfe4382c32b7e0bec349781e68cd9285bf942",
+      "out": "71198411cf7f27ef0efdefc1c39165cb0b4f81a31e29ad195952216aa7edf45c"
+    },
+    {
+      "roomKey": "12573d9df824839e53974011cc8a3eb3ab04b95301663a591e5ba036d56a74d2",
+      "out": "b30067557e323a74a36e7c478ad5321daa80dea7d2bf57678bbb9102ced98443"
+    }
+  ],
+  "boxSeal": [
+    {
+      "publicKey": "43acae796994e48ba7584bef2c169e2e1a7eb68b7755ceb0d3c71072d9f64005",
+      "secretKey": "32f2712114c2bb3bb65cfc93b3b099c8a45f54f2e2d17b50365787fc127294bd",
+      "sealed": "833749ecab0665c79922b3ff6d235a662f8fcef505c398c7a0ba462f7d6ff55f75493647575f10f50aeb619ea8f1bef94b8c4af639098e7b47c8398a690ade1cc56965519747bf94c0f08bf04d5c52ff",
+      "message": "8ca1180466f029314eb57b0473eb9fd335628ec3896fba086ad78b199f3ad192",
+      "otherPublicKey": "d947ea7b88839c1c8b71ca3a32096fe071fa6f8b44365e02d7218e079d9c0d77",
+      "otherSecretKey": "bfd77d793fcd4fcc1d558749abe820498a3c1aa56f98e28afa4edee214242481"
+    }
+  ],
+  "compatBlockKey": [
+    {
+      "coreKey": "8b61492c4b378e1f223e17170c22016aa59eb5b5b716bf546b110056ee0283ca",
+      "encryptionKey": "d68b9f9bc05f47dbd44e43db2e055da48c6785e8647d9a4d2a6594d13a8dd24b",
+      "block": "0a9ed579cfdbc44371a8a397dd09ef633ed78473c5cc30c2995b45781f940016",
+      "blinding": "a9c67219d460a3301ce49fd7541364933091b8bf52c0fcd166611b567c303183"
+    }
+  ],
+  "autobaseBlockKey": [
+    {
+      "bootstrap": "a3ed19d5d23014a9688bfaea1b3b2457b06df7fe62b1c013bac102bc0af62abb",
+      "encryptionKey": "d68b9f9bc05f47dbd44e43db2e055da48c6785e8647d9a4d2a6594d13a8dd24b",
+      "entropy": "a6fea3a8774fc9479c09e6b336fa1f726d90c71cdca949c1ff85ba64467bda5c",
+      "coreKey": "8b61492c4b378e1f223e17170c22016aa59eb5b5b716bf546b110056ee0283ca",
+      "block": "fbce28e4327049d0d6fcc7c924a54cf8155292fa48e1974f91f2af51886216fe",
+      "hash": "8187ce3bd26c4356d0c62222e8afa85e316b50ddef167baed290677f6926730f"
+    }
+  ],
+  "capyPushKey": [
+    {
+      "secret": "5acd5ac2e60a9feb716af769872c42d6f8c10def545664a6de7cf2e950585db8",
+      "identity": "5c17004262eca6763c2b17194b24918d272e0d1d4a709da9666b02fd41c2caa7",
+      "kind": "message",
+      "key": "38f6409df7b0bfc185158e1ef115611280dc84c1fa77cb51078e3af55fd12287",
+      "topic": "b9ef63dd9dec1bc8f9284941df86785b357a03bb53a6adbb504541884feb596c"
+    },
+    {
+      "secret": "5acd5ac2e60a9feb716af769872c42d6f8c10def545664a6de7cf2e950585db8",
+      "identity": "5c17004262eca6763c2b17194b24918d272e0d1d4a709da9666b02fd41c2caa7",
+      "kind": "ring",
+      "key": "1bbfd6d3e3aeff362d78e02a7a80b0200f4ea95943b9ee55218781543ab9cdf8",
+      "topic": "8ff76234095c7b3fb855119882966cdbcf49be6556b975cf2a06baa652da0875"
+    }
+  ]
+}

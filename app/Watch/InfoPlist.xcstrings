@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Asked on the first tap of the mic button",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Capy records a voice message only while you tap to record, and sends it only when you tap Send." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O Capy grava uma mensagem de voz só enquanto você toca para gravar, e a envia só quando você toca em Enviar." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Capy graba un mensaje de voz solo mientras tocas para grabar, y lo envía solo cuando tocas Enviar." } },
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا يسجّل Capy رسالة صوتية إلا حين تنقر للتسجيل، ولا يرسلها إلا حين تنقر على إرسال." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

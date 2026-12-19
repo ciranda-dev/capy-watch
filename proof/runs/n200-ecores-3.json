@@ -1,0 +1,145 @@
+{
+  "n": 200,
+  "members": false,
+  "ecores": true,
+  "delay": 0,
+  "bare": "proof/bare/build/bin/bare",
+  "steps": {
+    "link": {
+      "ms": 3084,
+      "traffic": {
+        "requests": 40,
+        "sent": 2147,
+        "received": 4242
+      },
+      "time": {
+        "real": 3.61,
+        "user": 0.46,
+        "sys": 0.07,
+        "maximum resident set size": 90423296,
+        "instructions retired": 8830553654,
+        "peak memory footprint": 78529040
+      }
+    },
+    "prekey": {
+      "ana": 21,
+      "bo": 32
+    },
+    "write": {
+      "n": 200,
+      "last": "001794063029103-b32858ff",
+      "photo": {
+        "id": "001794063029115-72d6753e",
+        "sha": "835af3295490517144087a60f4e24208890b4fb6d6a4a084c3c4a0356a8389fe"
+      },
+      "t": 1751
+    },
+    "page": {
+      "ms": 356,
+      "blocks": 103,
+      "fromStart": 457,
+      "opened": 87,
+      "kinds": {
+        "text": 49,
+        "files": 1
+      },
+      "traffic": {
+        "requests": 70,
+        "sent": 7897,
+        "received": 113451
+      },
+      "heap": 37384787,
+      "rss": 65552888
+    },
+    "photo": {
+      "id": "001794063029115-72d6753e",
+      "bytes": 295042,
+      "sha": "835af3295490517144087a60f4e24208890b4fb6d6a4a084c3c4a0356a8389fe",
+      "took": 35,
+      "t": 505
+    },
+    "receive": {
+      "ms": 22,
+      "sinceAppend": 20
+    },
+    "send": {
+      "ms": 33,
+      "held": 20,
+      "took": 27
+    },
+    "voice": {
+      "ms": 56,
+      "read": 7,
+      "held": 42,
+      "took": 63
+    },
+    "alone": {
+      "time": {
+        "real": 2.83,
+        "user": 2.29,
+        "sys": 0.34,
+        "maximum resident set size": 79593472,
+        "instructions retired": 9627208418,
+        "peak memory footprint": 66945528
+      },
+      "traffic": {
+        "requests": 127,
+        "sent": 78008,
+        "received": 412571
+      },
+      "cpuMs": 2570
+    }
+  },
+  "checks": [
+    {
+      "ok": true,
+      "what": "the watch is linked and has its writer in the room",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "what": "Ana’s and Bo’s rooms took the watch’s prekey",
+      "detail": "{\"ana\":21,\"bo\":32}"
+    },
+    {
+      "ok": true,
+      "what": "the newest 50 messages, every one opened",
+      "detail": "50 read, 0 locked"
+    },
+    {
+      "ok": true,
+      "what": "Bruno’s own message from his Mac too",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "what": "the photo’s bytes, from the blind peer",
+      "detail": "295042 bytes in 35 ms"
+    },
+    {
+      "ok": true,
+      "what": "a new message from Ana, opened on the watch",
+      "detail": "22 ms after she wrote it"
+    },
+    {
+      "ok": true,
+      "what": "Ana lists the watch’s text and opens it",
+      "detail": "33 ms after the append"
+    },
+    {
+      "ok": true,
+      "what": "Ana gets the watch’s voice message, bytes as recorded",
+      "detail": "65504 bytes, listed 56 ms after the append"
+    },
+    {
+      "ok": true,
+      "what": "with its length and waveform",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "what": "nothing but the blind peer: no swarm connection",
+      "detail": ""
+    }
+  ]
+}
