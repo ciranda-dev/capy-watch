@@ -36,9 +36,9 @@
   "author": "Ciranda",
   "license": "AGPL-3.0-only",
   "dependencies": {
-    "@ciranda/dht-relay": "github:ciranda-dev/hyperswarm-dht-relay#v0.5.1",
-    "@ciranda/dht-relay-http": "github:ciranda-dev/dht-relay-http#abdab38",
-    "autobase": "7.28.2",
+    "@ciranda/dht-relay": "^0.5.1",
+    "@ciranda/dht-relay-http": "^0.2.0",
+    "autobase": "^7.28.2",
     "b4a": "^1.9.1",
     "bare-events": "^2.10.3",
     "bare-foundation": "^0.1.1",
