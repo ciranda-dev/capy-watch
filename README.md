@@ -43,7 +43,8 @@ Capy Enterprise (organizations, roles, seats and licenses for a company) is a co
 ## Build from source
 
 Needs macOS with Xcode 26, Node 24 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The engine comes from
-a checkout of [bare-watchos](https://github.com/ciranda-dev/bare-watchos), built there with its `./build.sh`:
+a checkout of [bare-watchos](https://github.com/ciranda-dev/bare-watchos) (Bare v1.40.2, bare-kit v3.5.2, bare-kit-swift v2.6.1),
+built there with its `./build.sh`:
 
 ```sh
 BARE_WATCHOS=../bare-watchos ./build.sh

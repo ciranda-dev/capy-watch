@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BARE=v1.40.0
+BARE=v1.40.2
 LIBQJSNG=b0e1b83407b8e467d22233a82ff8b69294eea863
 SRC="$ROOT/bare"
 
