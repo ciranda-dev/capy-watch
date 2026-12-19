@@ -1,10 +1,5 @@
 import SwiftUI
 
-// The language flags of Settings → Appearance (renderer/js/views/settings/flags.js):
-// Capy's own art, drawn here shape by shape from the desktop's SVG on its 48 × 48 board and
-// clipped to a circle. Never a flag emoji and never an image from the web. Arabic has no
-// country's flag (Modern Standard belongs to none): it is the Arab League's, and it says what it
-// stands for, in English as the desktop does
 struct Flag: View {
   let language: Language
   var size: CGFloat = 22
@@ -26,7 +21,6 @@ struct Flag: View {
     .accessibilityLabel(language == .ar ? Text(verbatim: "Arabic (Modern Standard)") : Text(verbatim: ""))
   }
 
-  // The United States: stripes 5.4 high, a blue canton with stars
   private func us(_ c: inout GraphicsContext) {
     c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(.white))
     let red = Tokens.hex("#b22234")
@@ -40,7 +34,6 @@ struct Flag: View {
     for (x, y) in stars { c.fill(SVGPath.circle(x, y, 1.45), with: .color(.white)) }
   }
 
-  // Brazil: a yellow diamond and a blue disc with its band, on green
   private func brazil(_ c: inout GraphicsContext) {
     c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(Tokens.hex("#439e49")))
     let yellow = Tokens.hex("#fcdd48")
@@ -53,15 +46,13 @@ struct Flag: View {
       style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
   }
 
-  // Spain: red, yellow, red in a 1 : 2 : 1 ratio, with a small shield mark
   private func spain(_ c: inout GraphicsContext) {
     c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(Tokens.hex("#a32a25")))
     c.fill(SVGPath.rect(0, 12, 48, 24), with: .color(Tokens.hex("#e8bc3c")))
     c.fill(SVGPath.rect(11, 18.4, 6.8, 11.8, rx: 2), with: .color(Tokens.hex("#b5432a")))
   }
 
-  // The Arab League's flag: the green field and the white seal (22 links, two olive branches, a
-  // crescent and a line of script; the name itself isn't drawn)
+  // Arabic has no country's flag (Modern Standard belongs to none): it is the Arab League's
   private func arabLeague(_ c: inout GraphicsContext) {
     c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(Tokens.hex("#1f7a4d")))
     c.stroke(

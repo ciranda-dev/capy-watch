@@ -1,10 +1,3 @@
-// The other side of a simulator run, on this Mac: a hyperdht testnet with a blind peer, the relay
-// the app reaches over HTTP (port 49443, what a Debug build names), and Ana's device with a room
-// and a message. Type the code the watch shows ("4821 QK7M3X"): Ana links the watch and accepts,
-// then writes a message, a photo and a voice message the watch can open. Launch the app with
-// `-blindPeers <the key printed>`.
-//
-//   node tools/member.js [port]
 const os = require('os')
 const fs = require('fs')
 const path = require('path')
@@ -49,7 +42,6 @@ async function main() {
   process.once('SIGTERM', close)
 }
 
-// Once the watch's prekey is in the room, a message, a photo and a voice message wrapped to it too
 async function written(ana, room) {
   const base = ana.account._room(room).base
   const prekeys = async () => (await base.view.find('@capy/prekeys', {}).toArray()).length

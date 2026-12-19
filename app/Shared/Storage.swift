@@ -1,11 +1,8 @@
 import Foundation
 import os
 
-// Where the app's worklet keeps the watch (watch.json and its store): the App Group's container,
-// so the notification extension's worklet reads the same watch.json. nil when that container is
-// missing (the entitlement or the group's name is wrong): never a folder of the app's own, which
-// the extension would never see. Readable after the first unlock, as the extension opens pushes
-// on a locked watch, and never in a backup: it holds the device key and the prekeys
+// the App Group's container, nil without it: never the app's own folder, which the extension wouldn't see
+// readable after first unlock (pushes open on a locked watch), never backed up (it holds the keys)
 enum Storage {
   private static let log = Logger(subsystem: "dev.ciranda.capywatch", category: "storage")
 

@@ -1,36 +1,22 @@
 import Foundation
 
-/// Opus in WebM, the one format Capy's voice messages have: what
-/// Chromium's MediaRecorder writes on the desktop, what the phone's bare-ffmpeg writes, and what
-/// the watch writes with `mux`. Pure: bytes in, bytes out.
 enum WebM {
-    /// A file's Opus track: its OpusHead and its packets in order.
     struct Demuxed: Equatable, Sendable {
         let head: OpusHead
         let packets: [Data]
     }
 
     enum Failure: Error, Equatable, Sendable {
-        /// Not EBML as a WebM file writes it, or cut short where an element says it goes on.
         case malformed
-        /// No Opus track, or an OpusHead this player doesn't take (more than 2 channels, another
-        /// mapping family).
         case notOpus
         /// A laced block: neither MediaRecorder nor ffmpeg laces Opus.
         case laced
-        /// A packet whose TOC doesn't say a length (RFC 6716 §3.1), or more packets than any voice
-        /// message holds.
         case badPacket
     }
 
     /// More packets than five minutes of 2.5 ms frames: no voice message has them.
     static let maxPackets = 5 * 60 * 400 + 400
 
-    // MARK: writing
-
-    /// A WebM file of `packets` (each `frameMs` long), mono or stereo Opus at 48 kHz, with this
-    /// encoder's pre-skip: an unknown-size Segment as
-    /// MediaRecorder writes it, a cluster a second of known size, SimpleBlocks with no lacing.
     static func mux(packets: [Data], frameMs: Int = 20, channels: UInt8 = 1, preSkip: UInt16) -> Data {
         var out = element(0x1A45DFA3,
             uint(0x4286, 1) + uint(0x42F7, 1) + uint(0x42F2, 4) + uint(0x42F3, 8) + string(0x4282, "webm")
@@ -94,12 +80,6 @@ enum WebM {
         return element(id, [24, 16, 8, 0].map { UInt8((b >> UInt32($0)) & 0xff) })
     }
 
-    // MARK: reading
-
-    /// The Opus track of a WebM file, as a flat walk: the masters (EBML header skipped,
-    /// Segment, Tracks, TrackEntry, Cluster, BlockGroup, Audio) are entered whatever their size,
-    /// unknown sizes included; CodecPrivate and every SimpleBlock or Block of the Opus track are
-    /// read; a laced block is refused; Void and everything else is passed over.
     static func demux(_ data: Data) throws -> Demuxed {
         let b = [UInt8](data)
         guard !b.isEmpty else { throw Failure.malformed }
@@ -137,7 +117,6 @@ enum WebM {
             guard sawHeader else { throw Failure.malformed }
             if masters.contains(id) {
                 if id == 0xAE {
-                    // a new track entry: whatever the last one said is settled
                     if codec == "A_OPUS", opusTrack == nil { opusTrack = trackNumber ?? 1 }
                     codec = nil
                     trackNumber = nil
@@ -176,8 +155,7 @@ enum WebM {
     }
 }
 
-/// The 19-byte OpusHead of a WebM track's CodecPrivate (RFC 7845 §5.1): mapping family 0 only,
-/// 1 or 2 channels.
+// RFC 7845 §5.1
 struct OpusHead: Equatable, Sendable {
     let channels: UInt8
     let preSkip: UInt16
@@ -206,9 +184,7 @@ struct OpusHead: Equatable, Sendable {
 }
 
 enum Opus {
-    /// Samples at 48 kHz an Opus packet holds, from its TOC byte (RFC 6716 §3.1, Table 2; code 3
-    /// reads the frame count from the second byte), or nil for a packet that says none or more
-    /// than 120 ms.
+    // RFC 6716 §3.1, Table 2: code 3 reads the frame count from the second byte
     static func frames(packet: Data) -> Int? {
         guard let toc = packet.first else { return nil }
         let config = Int(toc >> 3)

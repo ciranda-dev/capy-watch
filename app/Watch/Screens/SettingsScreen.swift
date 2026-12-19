@@ -1,10 +1,7 @@
 import SwiftUI
 
-// Settings: the language (four, with the desktop's flags), notifications when they couldn't be set
-// up, what the watch keeps (one line of the truth), the way out (Remove this watch from my account, which erases what it kept), and
-// About. Capy's own rows, so it reads as Capy and not as the watch's Settings app
 struct SettingsScreen: View {
-  var language: Language? // nil: match the watch
+  var language: Language?
   var version: String
   var linked: Bool
   var pushFailed = false
@@ -141,8 +138,6 @@ struct LanguageScreen: View {
   }
 }
 
-// The confirm, which says what really happens: this watch leaves the account and erases what
-// it kept; nothing is deleted anywhere else
 struct RemoveWatchScreen: View {
   var onRemove: () -> Void
   var onCancel: () -> Void

@@ -3,10 +3,6 @@ import Foundation
 import Observation
 import WatchKit
 
-// Photos and voice messages on a tap: nothing is fetched until the person taps, never by itself,
-// never from a notification. The worklet brings each from its own core (Client sets `fetchPhoto` and
-// `fetchVoice`), kept in the app's temporary folder; a voice message is decoded there and plays at
-// once, one at a time. The screens read the phases; the gallery sets them.
 @MainActor
 @Observable
 final class MediaCenter {
@@ -19,7 +15,7 @@ final class MediaCenter {
   }
 
   enum Failure: Hashable {
-    case unavailable // "No device connected to you has it yet"
+    case unavailable
     case couldntDownload
     case cantPlay
     case waitingForKey
@@ -29,8 +25,8 @@ final class MediaCenter {
 
   enum Phase: Hashable {
     case idle
-    case downloading(Double) // 0…1
-    case ready // downloaded (a photo: open it)
+    case downloading(Double)
+    case ready
     case playing
     case paused
     case failed(Failure)
@@ -45,9 +41,9 @@ final class MediaCenter {
   var fetchVoice: ((Key) async throws -> Data?)?
 
   private var downloads: [Key: Task<Void, Never>] = [:]
-  private var voices: [Key: URL] = [:] // decoded, to play
+  private var voices: [Key: URL] = [:]
   private var player: AVAudioPlayer?
-  private var playing: Key? // the player's, playing or paused
+  private var playing: Key?
   private var ticker: Timer?
 
   func phase(_ key: Key) -> Phase { phases[key] ?? .idle }
@@ -66,7 +62,6 @@ final class MediaCenter {
   }
   #endif
 
-  /// A voice message's button: downloads it (then it plays), plays, pauses, or stops its download.
   func tapVoice(_ key: Key) {
     switch phase(key) {
     case .downloading: cancel(key)
@@ -82,7 +77,6 @@ final class MediaCenter {
     positions[key] = player.currentTime
   }
 
-  /// Whatever plays pauses (the app leaves, the microphone starts).
   func pause() {
     guard let key = playing, phase(key) == .playing else { return }
     player?.pause()
@@ -142,7 +136,6 @@ final class MediaCenter {
     }
   }
 
-  // The played part moves on; at its end the message is ready to play again from its start
   private func tick() {
     guard let key = playing, let player, phase(key) == .playing else { return }
     if player.isPlaying {
@@ -169,7 +162,6 @@ final class MediaCenter {
     phases[key] = .idle
   }
 
-  /// The app left the foreground: downloads stop, and what plays pauses.
   func background() {
     pause()
     for (key, task) in downloads {

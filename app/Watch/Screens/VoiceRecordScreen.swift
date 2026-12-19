@@ -1,11 +1,6 @@
 import SwiftUI
 
-// Recording and its review on one screen, so nothing jumps between them:
-// - recording: a red dot and "Recording", the time in mono, the live level as the newest bars,
-//   "0:10 left" from 50 s; Stop the one primary, the bin (Discard) quiet beside it;
-// - review: play and pause, the 48 bars with the played part in the accent, the length; the bin
-//   and Send. Discard asks nothing.
-// The recorder is the view's state: the screen draws its phase and calls it, nothing more.
+// recording and its review on one screen, so nothing jumps between them
 struct VoiceRecordScreen: View {
   @Bindable var recorder: VoiceRecorder
   var onStart: () -> Void = {}
@@ -108,8 +103,6 @@ struct VoiceRecordScreen: View {
   }
 }
 
-// A photo full screen: Download with its size (nothing comes before the tap), a ring with
-// the percent, then the picture fitted, never decoded at its full size; a double tap for 2×
 struct PhotoScreen: View {
   let key: MediaCenter.Key
   let photo: PhotoRow

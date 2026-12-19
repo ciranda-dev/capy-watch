@@ -1,7 +1,3 @@
-// The watch, headless, under Bare with QuickJS-NG (the engine of the watch's build): capy-watch
-// with no network but the relay, through bare-fetch. Commands come as JSON lines on stdin, answers
-// go as JSON lines on stdout, each with this process's time, CPU and memory.
-//   bare proof/watch.js <storage> <relay url> <blind peer key>
 const process = require('bare-process')
 const os = require('bare-os')
 const fs = require('bare-fs')
@@ -26,7 +22,6 @@ function say(line) {
   process.stdout.write(JSON.stringify({ ...line, ...usage }) + '\n')
 }
 
-// Requests and bytes over HTTP, the relay's only road
 let requests = 0
 let sent = 0
 let received = 0
@@ -71,7 +66,6 @@ const commands = {
     })
   },
 
-  // The newest page of the first room, every message opened
   async page({ limit = 50 }) {
     const room = [...watch.rooms.values()][0]
     const started = Date.now()
@@ -106,7 +100,6 @@ const commands = {
     })
   },
 
-  // The next message someone writes, said as it opens
   next() {
     const room = [...watch.rooms.values()][0]
     room.once('message', (m) => {

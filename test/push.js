@@ -12,7 +12,6 @@ const { pushKey, topicOf } = require('capy-worker/lib/push')
 const { open, topics } = require('../lib/push')
 const vectors = require('../vectors/watch-push.json')
 
-// Pushes as capy-worker and blind-push made them for a watch of Bo's in Ana's room
 const { room, prekeys, watchOwner, rows } = vectors.pushes
 const buf = (hex) => b4a.from(hex, 'hex')
 
@@ -85,7 +84,6 @@ async function stateOf() {
   return state
 }
 
-// Ana's identity, read from her first message as the vectors made it
 async function signerOf(row) {
   const push = blindPush.decode(b4a.from(row.base64, 'base64'))
   const [ns] = crypto.namespace('blind-push', 1)

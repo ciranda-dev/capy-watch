@@ -3,10 +3,7 @@ import UserNotifications
 import WatchKit
 import os
 
-// The screens' data, from the worklet (Bridge.swift, app/rpc.js): AppModel's hooks call its
-// methods, its replies and events become AppModel's plain values. The worklet starts with the
-// screens, or alone when a notification's action launched the app in the background. Nothing of a
-// message, a key or a token is logged.
+// nothing of a message, a key or a token is logged
 @MainActor
 final class Client {
   static let shared = Client()
@@ -18,11 +15,11 @@ final class Client {
   private var started: Bridge?
   private weak var model: AppModel?
   private var rooms: [Room] = []
-  private var limits: [String: Int] = [:] // per room: the messages asked for
+  private var limits: [String: Int] = [:]
   private var code: LinkCode?
   private var expires = Date()
   private var label = ""
-  private var wrong = false // the last code met a wrong one: the next is shown with that note
+  private var wrong = false
   private var backgrounded = false
   private var suspended = false
   private var inFlight = 0 // sends and replies: the worklet isn't suspended under them
@@ -70,7 +67,6 @@ final class Client {
     suspended = false
   }
 
-  // The next call starts a new worklet; a link it ran is gone with it
   private func ended() {
     started = nil
     suspended = false
@@ -108,7 +104,6 @@ final class Client {
     open()
   }
 
-  // What the watch keeps, read again by Try again
   private func open() {
     guard let model else { return }
     guard bridge != nil else {
@@ -160,7 +155,6 @@ final class Client {
     settle()
   }
 
-  // Suspended in the background, once no link and no send runs in it
   private func settle() {
     guard backgrounded, !suspended, inFlight == 0, !linking, let started else { return }
     started.suspend()
@@ -183,8 +177,6 @@ final class Client {
     return try await work()
   }
 
-  // A new session through the relay if the last one went (a new worklet if it stopped), and the
-  // pages again if they failed or the worklet is new
   private func reconnect() async {
     let restarted = started == nil
     do {
@@ -200,8 +192,6 @@ final class Client {
       await checkHeld()
     }
   }
-
-  // MARK: the link
 
   private func startLink() {
     model?.link = .requesting
@@ -253,7 +243,6 @@ final class Client {
       Task {
         await busy { await self.reload() }
         #if DEBUG
-        // and "Open my rooms", once the done screen was seen
         if UserDefaults.standard.bool(forKey: "autoLink") {
           try? await Task.sleep(for: .seconds(5))
           model.phase = .linked
@@ -265,13 +254,11 @@ final class Client {
       wrong = true
       startLink()
     case "refused": model.link = .failed(reason: String(localized: "It was declined on your other device"))
-    case "cancelled": break // here, by Cancel
+    case "cancelled": break
     case "gone": model.link = .failed(reason: String(localized: "The link was stopped: start again"))
     default: model.link = .failed(reason: String(localized: "Something went wrong between the two devices: start again"))
     }
   }
-
-  // MARK: rooms and messages
 
   private func reload() async {
     guard let model, let rooms: [Room] = await call("rooms") else {
@@ -288,7 +275,6 @@ final class Client {
     await checkHeld()
   }
 
-  // Every 15 s while something waits for a blind peer and Capy is on screen
   private func pollHeld() {
     guard polling == nil, !backgrounded, waiting else { return }
     polling = Task {
@@ -305,7 +291,6 @@ final class Client {
     model?.messages.values.contains { $0.contains { $0.send == .waiting } } == true
   }
 
-  // What waited for a blind peer may have reached one since
   private func checkHeld() async {
     guard let model else { return }
     for (room, list) in model.messages where list.contains(where: { $0.send == .waiting }) {
@@ -395,8 +380,6 @@ final class Client {
     }
   }
 
-  // MARK: writing
-
   private func send(_ room: String, _ text: String) {
     let row = MessageRow(id: "local-" + UUID().uuidString, author: Self.me, mine: true, at: Date(), body: .text(text), send: .sending)
     put(room, row)
@@ -460,7 +443,6 @@ final class Client {
     model?.messages[room] = list
   }
 
-  /// "Remove this watch": the worklet erases everything it kept, and the link screen comes back.
   private func erase() {
     rooms = []
     limits = [:]
@@ -490,10 +472,6 @@ final class Client {
     return bytes
   }
 
-  // MARK: notifications
-
-  /// The APNs token: the worklet tells the gateway the push topics of this watch's rooms, a few
-  /// times over a few minutes; Settings says so when none went.
   func registerPush(_ deviceToken: Data) {
     guard !Self.relay.isEmpty else { return }
     token = deviceToken.map { String(format: "%02x", $0) }.joined()
@@ -522,8 +500,6 @@ final class Client {
     pushFailed = true
   }
 
-  /// A notification's Reply, sent before this returns; said in a notification of its own when it
-  /// couldn't go or no blind peer has it yet, never dropped silently.
   func reply(room: String, text: String, title: String) async {
     guard !text.isEmpty else { return }
     let content = UNMutableNotificationContent()
@@ -549,15 +525,11 @@ final class Client {
     }
   }
 
-  /// A tap on a notification: its room, once the screens are up.
   func open(room: String) {
     guard let model, model.phase == .linked else { return }
     model.openRoom = room
   }
 
-  // MARK: the worklet's values
-
-  // The build's, or in a DEBUG build a launch argument's (`-relay http://127.0.0.1:49443`)
   private static func setting(_ argument: String, _ key: String) -> String {
     #if DEBUG
     if let value = UserDefaults.standard.string(forKey: argument) { return value }
@@ -591,7 +563,6 @@ final class Client {
     let voice: Voice?
   }
 
-  // A voice message as every device holds it (lib/room.js voiceOf)
   private struct Voice: Decodable {
     let duration: Int?
     let waveform: [Int]
@@ -601,7 +572,7 @@ final class Client {
 
   private static let voiceStates: [String: VoiceRow.State] = ["ready": .ready, "tooLong": .tooLong, "tooBig": .tooBig]
 
-  // A page message by message: one that doesn't decode is logged and skipped, not the room blanked
+  // one message that doesn't decode is logged and skipped, not the room blanked
   private struct Decoded<T: Decodable>: Decodable {
     let result: Result<T, Error>
     init(from decoder: Decoder) throws { result = Result { try T(from: decoder) } }
@@ -659,7 +630,6 @@ final class Client {
     return row
   }
 
-  // A look (0-4) that stays the same for a key or an id
   private static func look(_ id: String) -> Int {
     id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 5
   }

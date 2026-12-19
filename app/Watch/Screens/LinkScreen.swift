@@ -1,8 +1,6 @@
 import SwiftUI
 
-// Welcome and "Link to my account": the watch shows the code, the words device
-// types it. One screen for every state of the link, so the capybara, the code and the lines
-// below it stay where they are while the state changes under them
+// one screen for every state, so the capybara, the code and the lines below stay put while the state changes
 struct LinkScreen: View {
   let state: LinkState
   var onStart: () -> Void = {}
@@ -147,7 +145,6 @@ struct LinkScreen: View {
       .padding(.bottom, 8)
     }
     .background(p.bg)
-    // The first screen names Capy itself, under the capybara; the others in the title
     .navigationTitle(Text(verbatim: state == .idle ? "" : "Capy"))
     .navigationBarTitleDisplayMode(.inline)
   }
@@ -163,7 +160,6 @@ struct LinkScreen: View {
         }
       }
     }
-    // The code, in JetBrains Mono, one line while it fits (every watch at the default size)
     Text(verbatim: code.display)
       .font(Type.code)
       .foregroundStyle(p.text)
@@ -195,7 +191,6 @@ struct LinkScreen: View {
     CapyButton("Cancel", kind: .quiet, action: onCancel)
   }
 
-  // The minutes left of the link's code, on this watch's clock
   @ViewBuilder private func countdown(_ expires: Date) -> some View {
     let p = theme.palette
     TimelineView(.periodic(from: .now, by: 1)) { context in

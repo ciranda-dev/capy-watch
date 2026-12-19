@@ -1,9 +1,5 @@
 import SwiftUI
 
-// The desktop's icon set (renderer/js/ui/icons.js, from the design mockup): each is drawn on a
-// 24 × 24 board with a 1.8 stroke, round caps and joins, in the current colour, and none is
-// filled unless the desktop fills it. The path data is the desktop's, copied as it is. An icon
-// is decorative: the control it sits in says what it does
 enum IconName {
   case pin, bellOff, bell, chevronRight, chevronLeft, check, checks, alert, info, lock, x, send, reply
   case paperclip, mic, code, globe, settings, devices, smartphone, laptop, shield, clock, search
@@ -15,9 +11,9 @@ private enum Part {
   case path(String)
   case circle(CGFloat, CGFloat, CGFloat)
   case rect(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)
-  case dot(CGFloat, CGFloat, CGFloat) // filled (the desktop's fill="currentColor" ones)
-  case fill(String) // a filled path
-  case block(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) // a filled rect
+  case dot(CGFloat, CGFloat, CGFloat)
+  case fill(String)
+  case block(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)
 }
 
 private let parts: [IconName: [Part]] = [
@@ -77,14 +73,10 @@ private let parts: [IconName: [Part]] = [
   .download: [.path("M12 4v11M7 10l5 5 5-5M5 20h14")],
   .repeat_: [.path("M17 3l3 3-3 3"), .path("M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M7 21l-3-3 3-3"), .path("M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4")],
   .eye: [.path("M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"), .circle(12, 12, 3)],
-  // The watch's own, in the same hand as the desktop's devices (a case with its crown and band)
   .watch: [.rect(7, 7, 10, 10, 3), .path("M9 7l.6-3.5h4.8L15 7M9 17l.6 3.5h4.8L15 17M17 11h1.5")],
-  // A photo (the desktop's attach menu has none of its own: a frame, a sun and a hill, in the same hand)
   .image: [.rect(3.5, 4.5, 17, 15, 2.5), .circle(9, 9.5, 1.5), .path("M20.5 15.5l-4.5-4.5-7 7")],
-  // A capybara sticker's card: the mark's rounded face in one line
   .sticker: [.rect(4, 4, 16, 16, 7), .circle(6.5, 4.5, 1.6), .circle(17.5, 4.5, 1.6), .path("M9 14.5c1.5 1.5 4.5 1.5 6 0")],
   .refresh: [.path("M20 11.5A8 8 0 0 0 6.3 6.3L4 8.5M4 4v4.5h4.5"), .path("M4 12.5a8 8 0 0 0 13.7 5.2l2.3-2.2M20 20v-4.5h-4.5")],
-  // The desktop's filled ones (icons.js play, pause, stop: fill="currentColor"), for the voice player
   .playFilled: [.fill("M7 4l13 8-13 8z")],
   .pause: [.block(6, 4.5, 4, 15, 1), .block(14, 4.5, 4, 15, 1)],
   .stop: [.block(6, 6, 12, 12, 2.5)],
@@ -123,8 +115,7 @@ struct CapyIcon: View {
   }
 }
 
-// The icons that point somewhere turn in an Arabic window (css/rtl.css); the watch's layout
-// direction mirrors them the same way
+// icons that point somewhere turn in an Arabic window (css/rtl.css); the layout direction mirrors them
 struct Mirrored: ViewModifier {
   @Environment(\.layoutDirection) private var direction
   func body(content: Content) -> some View {

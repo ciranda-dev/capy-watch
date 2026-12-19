@@ -1,13 +1,9 @@
 import SwiftUI
 
-// The room list (the desktop's sidebar, chat.css .room-row): pinned rooms first, then the rest by
-// their latest activity, each with its avatar, name, last line and time as messaging apps say
-// it; unread in the accent with a count, a muted room dimmed with the bell crossed. The caller
-// gives the rows in order and already sorted; the screen only draws them
 struct RoomsScreen: View {
   let state: RoomsState
   var connection: Connection = .ok
-  var updating = false // the history's older pages on their way: a quiet line, never a spinner in the way
+  var updating = false
   var onOpen: (RoomRow) -> Void = { _ in }
   var onSettings: () -> Void = {}
   @Environment(\.theme) private var theme
@@ -42,7 +38,6 @@ struct RoomsScreen: View {
     .navigationTitle(Text("Rooms"))
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        // Capy's own round icon button (.btn--icon.btn--round), not the system's capsule
         Button(action: onSettings) {
           CapyIcon(.settings, size: 16)
             .foregroundStyle(p.text2)
@@ -66,9 +61,7 @@ struct RoomRowView: View {
     let p = theme.palette
     let unread = row.unread > 0
     Button(action: action) {
-      // Two lines, as messaging apps lay a row out: the name with the time at its end, then the
-      // last line with the pin, the muted bell and the count at its end, so a 40 mm watch (162
-      // points wide) still shows most of a name and the whole last line
+      // two lines, so a 40 mm watch (162 points wide) still shows most of a name and the whole last line
       HStack(alignment: .top, spacing: 8) {
         CapyAvatar(name: row.name, look: row.look, photo: row.photo, size: 30, dark: row.muted)
         VStack(alignment: .leading, spacing: 1) {
@@ -126,8 +119,6 @@ struct RoomRowStyle: ButtonStyle {
   }
 }
 
-// The last line of a room (the desktop's sidebar): the words, a code chip, or the kind of thing
-// it was with its icon; who wrote it first when it was someone else
 struct PreviewLine: View {
   let preview: Preview
   var by: String? = nil
@@ -166,8 +157,6 @@ struct PreviewLine: View {
   }
 }
 
-// What the watch can reach, over the rooms (the desktop's reach card, views/chat/reach.js): one
-// short sentence, never a toast
 struct ReachNote: View {
   let connection: Connection
   @Environment(\.theme) private var theme

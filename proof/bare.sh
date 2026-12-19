@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Bare for this Mac with the engine the watch build uses (QuickJS-NG from libqjsng), for `node proof/run.js`:
-# proof/bare/build/bin/bare. The pins are bare-watchos's.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BARE=v1.40.0

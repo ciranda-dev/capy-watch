@@ -1,9 +1,5 @@
 import SwiftUI
 
-// Chips (buttons.css: --chip-bg, --chip-line, --chip-ink): a small pill of words. The accent one
-// is a count (the standard's .chip--accent: the room list's unread badge, Tasks' count); the
-// code one is a piece of code in the mono font on the code surface (code.css), as a quote or the
-// room list draws it, without backticks
 enum ChipKind { case plain, accent, code, success, warning, danger }
 
 struct CapyChip: View {
@@ -59,8 +55,6 @@ struct CapyChip: View {
   }
 }
 
-// The unread count of a room row (chat.css .badge: 20 high, 12/700, the accent; a muted room's
-// in the border's grey with text-2)
 struct CapyBadge: View {
   let count: Int
   var muted = false
@@ -78,7 +72,6 @@ struct CapyBadge: View {
   }
 }
 
-// A day's pill between messages (chat.css .day): 12/600 in text-4 on the surface
 struct DayPill: View {
   let text: String
   @Environment(\.theme) private var theme
@@ -94,8 +87,6 @@ struct DayPill: View {
   }
 }
 
-// The NEW MESSAGES line (chat.css .new-divider): the words in the accent, 12/700, spaced, a
-// hairline of the strong accent either side
 struct NewMessagesLine: View {
   @Environment(\.theme) private var theme
 
@@ -114,9 +105,6 @@ struct NewMessagesLine: View {
   }
 }
 
-// A history line (chat.css .joined-divider): the words centred in the
-// faintest text, 12/600, a hairline of the strong border either side; what Capy's other devices show
-// between messages and nothing more. The words are Capy's own, in the app's language
 struct HistoryLine: View {
   let line: LineRow
   let at: Date
@@ -155,15 +143,12 @@ struct HistoryLine: View {
     }
   }
 
-  /// The person's name in the room, else "Someone" in the app's language.
   private func who(_ name: String?) -> Text {
     if let name, !name.isEmpty { return Text(verbatim: name) }
     return Text("Someone")
   }
 }
 
-// "Updating…": older pages of the history on their way. A quiet line, never in front of what can
-// be read
 struct UpdatingNote: View {
   @Environment(\.theme) private var theme
 
@@ -176,7 +161,6 @@ struct UpdatingNote: View {
   }
 }
 
-// A message's reactions (chat.css .reactions): each emoji with its count, yours in the accent
 struct ReactionsRow: View {
   let reactions: [ReactionRow]
   let mine: Bool

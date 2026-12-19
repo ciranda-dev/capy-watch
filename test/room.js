@@ -49,7 +49,7 @@ test('should file a voice message sent with the blind peers again after a restar
   const device = crypto.keyPair()
   const signer = { device, lineage: null, identity: device.publicKey }
   const data = dataOf()
-  await state.write(file, data) // as the link kept it
+  await state.write(file, data)
   const sent = new Room(store, data, signer, () => state.write(file, data))
   await sent.open()
   const other = crypto.encryptionKeyPair()
@@ -91,7 +91,6 @@ function storeOf(core) {
   return { get: () => core }
 }
 
-// A writer's core whose first `late` reads of a block time out, as a block from a slow relay
 function lateCore(length, { late }) {
   const core = new EventEmitter()
   core.key = crypto.randomBytes(32)

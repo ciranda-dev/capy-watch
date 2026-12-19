@@ -1,12 +1,5 @@
 import SwiftUI
 
-// The desktop's buttons (css/buttons.css): one family, the secondary by default and the
-// variants --primary (one per screen, the flat accent), --quiet (the ways out: Cancel, Back, Not
-// now), --danger (destroys or removes: a tonal red, never solid) and --join (solid green, a call's
-// only). Pressed is a fill, never a fade; off recolours, never fades; busy hides the label in
-// place under a ring, so the box keeps its width. On a watch a button is 40 high (the desktop's
-// md), 10 radius, 15/600, or small: 32, 8, 13/600; the label is one line and shrinks a little
-// before it is cut
 enum ButtonKind { case secondary, primary, quiet, danger, join }
 
 struct CapyButton: View {
@@ -102,7 +95,6 @@ struct CapyButtonStyle: ButtonStyle {
   }
 }
 
-// A square icon button (.btn--icon): the header's Settings, the composer's Send
 struct CapyIconButton: View {
   let icon: IconName
   let label: LocalizedStringKey

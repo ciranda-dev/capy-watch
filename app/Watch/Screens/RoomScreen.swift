@@ -1,22 +1,15 @@
 import SwiftUI
 
-// A room: its messages as bubbles, grouped by day with a pill, one nickname and #tag over each
-// run of someone else's, the NEW MESSAGES line where the unread start, and under it the reply:
-// a text-input button that opens the watch's own input (dictation, scribble, emoji), then the
-// draft with Send. A message sent from here shows Sending…, then Sent or Seen, Not sent yet, or
-// Not sent · Retry
 struct RoomScreen: View {
   let room: RoomRow
   let messages: [MessageRow]
-  var firstUnread: String? = nil // the id the NEW MESSAGES line goes before
-  var focus: ReplyFocus? = nil // opened from a notification: the reply in view, a failed reply's words back
+  var firstUnread: String? = nil
+  var focus: ReplyFocus? = nil
   var onSend: (String) -> Void = { _ in }
   var onRetry: (MessageRow) -> Void = { _ in }
   var onFocused: () -> Void = {}
-  // a voice message: the mic beside Reply, tap to start, tap to stop
   var onRecord: (VoiceRecorder) -> Void = { _ in }
   var onSendVoice: (VoiceRecorder) -> Void = { _ in }
-  // the history: older pages on their way, and the older messages on a tap
   var updating = false
   var onOlder: () -> Void = {}
   @Environment(\.theme) private var theme
@@ -101,18 +94,15 @@ struct RoomScreen: View {
         .padding(.horizontal, 2)
       }
       .background(p.bg)
-      // A room opens at its newest message, or at its NEW MESSAGES line, as on the desktop
       .defaultScrollAnchor(.bottom)
-      // and stays there while its rows come in as it opens (read from the disk, the history's
-      // pages, the live read): for its first seconds only, never once someone reads
+      // stays at its newest while rows come in as it opens: for its first seconds only, never once someone reads
       .onChange(of: messages.last?.id) { _, _ in
         guard focus == nil, firstUnread == nil, Date().timeIntervalSince(shownAt) < 3 else { return }
         reader.scrollTo("composer", anchor: .bottom)
       }
       .onAppear { shownAt = Date() }
       .task(id: focus?.id) {
-        // from a notification: the reply comes into view (watchOS opens its text input only on a
-        // tap: TextFieldLink has no way to open it from code), with a failed reply's words back
+        // watchOS opens its text input only on a tap: TextFieldLink has no way to open it from code
         if let focus {
           if let words = focus.draft, !words.isEmpty { draft = words }
           try? await Task.sleep(for: .milliseconds(50))
@@ -144,15 +134,11 @@ struct RoomScreen: View {
         if phase == .idle { recording = false }
       }
     }
-    // the wrist down long enough, the crown, a call: a recording stops into its review, never
-    // sent and never thrown away
     .onChange(of: scenePhase) { _, phase in
       if phase != .active { recorder.stop() }
     }
   }
 
-  // The reply: a TextFieldLink is the watch's text-input button (the system's own sheet with
-  // dictation, scribble and emoji). Its words are the notification's Reply action's words
   @ViewBuilder private var composer: some View {
     let p = theme.palette
     if draft.isEmpty {
@@ -203,8 +189,6 @@ extension RoomScreen {
   }
 }
 
-// A room with nothing in it yet (chat.css .empty-room): the capybara over its puddle, the room's
-// name and a line
 struct EmptyRoom: View {
   let name: String
   @Environment(\.theme) private var theme

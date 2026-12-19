@@ -1,10 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-// Sample values for the previews and the DEBUG gallery, and nothing else: this file is compiled
-// only into a DEBUG build, so no shipped screen ever shows made-up rooms or people. The gallery
-// is how the screenshots in docs/screenshots are taken: launch with `-gallery <name>` (and
-// `-AppleLanguages (ar)` for Arabic) and the named screen is drawn with these values
+// compiled only into a DEBUG build, so no shipped screen ever shows made-up rooms or people
 enum Samples {
   static let now = Date()
   static func ago(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(-seconds) }
@@ -39,15 +36,8 @@ enum Samples {
   ]
 }
 
-// The gallery: `-gallery <name>` draws one screen with the samples, over the real app, so a
-// simulator screenshot shows it. Names: link-idle, link-waiting, link-wrong, link-expired,
-// link-checking, link-confirm, link-accepted, link-adding, link-done, link-failed, link-no-gateway, rooms, rooms-offline, rooms-gateway, rooms-empty,
-// room, room-failed, room-empty, settings, language, remove, not-linked, didnt-open, notification,
-// notification-locked, components
 enum Gallery {
   static var name: String? { UserDefaults.standard.string(forKey: "gallery") }
-  // `-anchor bottom` opens the screen scrolled to its end; `-dimmed 1` draws it as Always-On
-  // does when the wrist is down (luminance reduced, what is privacy-sensitive redacted)
   static var bottom: Bool { UserDefaults.standard.string(forKey: "anchor") == "bottom" }
   static var dimmed: Bool { UserDefaults.standard.bool(forKey: "dimmed") }
 
@@ -105,13 +95,11 @@ struct GalleryView: View {
     case "notification": NotificationScreen(title: "Design weekly", text: "Ana: Can we move the review to 15:00?", opened: true)
     case "notification-locked": NotificationScreen(title: "Design weekly", text: "", opened: false)
     case "components": ComponentsSheet()
-    // a room's voice messages and photo, two bubbles a screen (the room opens at its newest)
     case "room-voice": voiceRoom(Array(VoiceSamples.messages[3...4]))
     case "room-voice-play": voiceRoom(Array(VoiceSamples.messages[0...0]) + [VoiceSamples.messages[2]])
     case "room-voice-photo": voiceRoom([VoiceSamples.messages[1]])
     case "room-voice-states": voiceRoom(Array(VoiceSamples.states[0...1]))
     case "room-voice-states2": voiceRoom(Array(VoiceSamples.states[2...3]))
-    // one bubble each, so none sits under the title
     case "voice-idle": voiceRoom([VoiceSamples.messages[0]])
     case "voice-downloading": voiceRoom([VoiceSamples.messages[3]])
     case "voice-locked": voiceRoom([VoiceSamples.states[0]])
@@ -121,8 +109,6 @@ struct GalleryView: View {
     case "voice-review": VoiceRecordScreen(recorder: sampleRecorder(.review, elapsed: 24_100, playing: 0.38))
     case "voice-review-limit": VoiceRecordScreen(recorder: sampleRecorder(.review, elapsed: 60_000, limit: true))
     case "voice-denied": VoiceRecordScreen(recorder: sampleRecorder(.denied, elapsed: 0))
-    // the real recorder on `-voiceFixture <wav>`: the WAV through the encoder at its own pace, then
-    // the review (nothing is sent: there is no account in a gallery launch)
     case "voice-fixture": LiveRecorderSample()
     case "photo": PhotoScreen(key: .init(room: "design", message: "v2"), photo: VoiceSamples.photo)
     case "photo-downloading":
@@ -148,7 +134,6 @@ struct LiveRecorderSample: View {
   RoomScreen(room: Samples.rooms[0], messages: messages).onAppear { VoiceSamples.stage(MediaCenter.shared, room: Samples.rooms[0].id) }
 }
 
-// Every component once, for a look at them side by side
 struct ComponentsSheet: View {
   @Environment(\.theme) private var theme
   var body: some View {
@@ -188,8 +173,6 @@ struct ComponentsSheet: View {
     .navigationTitle(Text(verbatim: "Components"))
   }
 }
-
-// MARK: previews, one per screen and the sizes a watch comes in
 
 #Preview("Link · waiting") { GalleryView(name: "link-waiting").capyTheme(Theme()) }
 #Preview("Link · accepted") { GalleryView(name: "link-accepted").capyTheme(Theme()) }

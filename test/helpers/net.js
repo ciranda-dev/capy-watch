@@ -1,7 +1,3 @@
-// Everything but the watch, on a local hyperdht testnet: a real blind peer, the relay
-// (dht-relay-http over @ciranda/dht-relay, which the watch uses without custody) and people's
-// devices as capy-worker runs them, each wired as its main.js wires one: the store replicated and
-// the one protomux-wakeup on every connection, the blind peers' client on the same wakeup
 const fs = require('fs')
 const path = require('path')
 const http = require('http')
@@ -18,8 +14,6 @@ const Session = require('capy-worker/lib/session')
 const Mirror = require('capy-worker/lib/blind')
 const { wordsHash } = require('capy-worker/lib/erase')
 
-// delay: ms each HTTP request waits at the relay before it is handled (a far relay, emulated);
-// port: the relay's (any free one by default)
 async function startNet(root, { delay = 0, port = 0 } = {}) {
   const testnet = await createTestnet(3, { host: '127.0.0.1' })
   const { bootstrap } = testnet
@@ -103,7 +97,6 @@ async function device(net, name) {
   }
 }
 
-// The words file capy-worker's main.js keeps, plain, in the device's folder
 function wordsFile(file) {
   const read = async () => {
     try {
@@ -123,7 +116,6 @@ function wordsFile(file) {
   }
 }
 
-// Whether the blind peer holds every core this device gave it, whole
 function synced(person) {
   const [status] = person.mirror.status()
   return !!status && status.connected && status.bytes > 0 && status.mirrored === status.bytes

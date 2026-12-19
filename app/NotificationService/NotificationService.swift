@@ -3,12 +3,7 @@ import Foundation
 import UserNotifications
 import os
 
-// A push for a room of this watch's, opened on the watch with no iPhone near: a worklet of its own
-// (app/notification.js, lib/push.js) reads what the app's worklet keeps in the App Group's
-// container, checks the push's proof against a writer of the room before anything is decrypted,
-// and opens the message with the copy of its secret sealed to this watch. The notification then
-// shows the room's name and the text; anything it can't open, or the time running out, shows
-// "New messages" and no text. Nothing of a push or a text is logged.
+// nothing of a push or a text is logged
 final class NotificationService: UNNotificationServiceExtension {
   private let log = Logger(subsystem: "dev.ciranda.capywatch.notification", category: "push")
   private var worklet: Worklet?

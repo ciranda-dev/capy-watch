@@ -1,5 +1,3 @@
-// The runs in proof/runs as a table: medians of each kind of run
-//   node proof/summarize.js
 const fs = require('fs')
 const path = require('path')
 

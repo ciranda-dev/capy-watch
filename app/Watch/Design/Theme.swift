@@ -1,36 +1,21 @@
 import SwiftUI
 import UIKit
 
-// Capy's tokens on the watch: the desktop's renderer/css/tokens.css, value for value, under the
-// CSS names (bg, surface, text2, accentStrong…). Dark is the default there and the only scheme a
-// watch shows (watchOS has no light appearance; the screen is black), but the light palette comes
-// along so a token never has to be invented later. The five accents (Settings → Appearance's
-// data-accent 0-4) are the desktop's, and the mixed tones (accentSoft, accentBorder,
-// surfaceSelected, the primary's pressed and off fills) are its color-mix(in oklab …) done here
-// the way the phone's tokens.ts does it. docs/VISUAL-DESIGN.md says what each one is for.
-
 enum Scheme { case dark, light }
 
 struct Palette {
   let scheme: Scheme
-  // surfaces, from the back of the screen to the front
   let bg, panel, sidebar, surface, surfaceRaised, surface2, surfaceSelected: Color
   let border, borderStrong, borderMuted: Color
-  // text
   let text, text2, text3, text4: Color
-  // accent
   let accent, accentHover, accentLight, accentStrong, accentDeep, accentInk: Color
   let accentSoft, accentBorder, onAccent, link, linkOnAccent: Color
-  // states
   let success, successSoft, successBorder, warning, warningSoft: Color
   let danger, dangerStrong, dangerSoft, dangerBorder, onSuccess: Color
-  // avatars: lilac, mint, honey, sky, rose, and the letter's ink
   let looks: [Color]
   let lookText: [Color]
   let avatarInk: Color
-  // code in messages
   let codeBg, codeLine, codeMineBg, codeMineLine: Color
-  // the controls: secondary, quiet, danger, and the primary's pressed and off fills
   let btn2Bg, btn2BgActive, btn2Line, btn2BgOff, btn2LineOff, btn2InkOff: Color
   let btnQuietInk, btnQuietInkOff: Color
   let btnDangerBg, btnDangerBgActive, btnDangerLine, btnDangerInk, btnDangerBgOff, btnDangerInkOff: Color
@@ -39,7 +24,6 @@ struct Palette {
   let switchOff, switchOn: Color
 }
 
-// The five accents by name, as Settings → Appearance lists them
 enum Accent: Int, CaseIterable {
   case lavender = 0, mint, honey, sky, rose
 }
@@ -55,9 +39,6 @@ struct Theme {
     self.palette = Tokens.palette(scheme: scheme, accent: accent)
   }
 
-  // The radii of tokens.css: --radius-sm 8, --radius 12, --radius-lg 16, a pill 999; and the
-  // shapes the views draw themselves: a bubble 18 (chat.css .bubble), a room row 14, a button 10
-  // (--ctl-radius-md) and 8 small
   enum Radius {
     static let sm: CGFloat = 8
     static let md: CGFloat = 12
@@ -71,7 +52,6 @@ struct Theme {
   }
 }
 
-// Theme in the environment: `@Environment(\.theme) var theme`, then `theme.palette.surface`
 private struct ThemeKey: EnvironmentKey {
   static let defaultValue = Theme()
 }
@@ -89,10 +69,7 @@ extension View {
   }
 }
 
-// MARK: the values
-
 enum Tokens {
-  // tokens.css :root, the dark theme, lavender
   private static let dark = Palette(
     scheme: .dark,
     bg: hex("#0a0912"), panel: hex("#0f0d1a"), sidebar: hex("#100f1a"), surface: hex("#14121f"),
@@ -123,7 +100,7 @@ enum Tokens {
     chipBg: hex("#1c1a2b"), chipLine: hex("#2a2640"), chipInk: hex("#c9c3e2"),
     switchOff: hex("#3a3550"), switchOn: hex("#9b6cf0"))
 
-  // tokens.css :root[data-theme='light']
+  // the light palette, unused on a watch, so a token never has to be invented later
   private static let light = Palette(
     scheme: .light,
     bg: hex("#f6f5fa"), panel: hex("#efedf6"), sidebar: hex("#f1eff7"), surface: hex("#ffffff"),
@@ -197,8 +174,7 @@ enum Tokens {
     return Color(red: c.r, green: c.g, blue: c.b)
   }
 
-  // CSS color-mix(in oklab, a p, b): the desktop's tones for the four other accents, worked out as
-  // the phone's tokens.ts does (https://www.w3.org/TR/css-color-5/#color-mix)
+  // CSS color-mix(in oklab, a p, b), worked out as the phone's tokens.ts does
   struct RGB {
     var r, g, b: Double
     init(_ hex: String) {
@@ -268,13 +244,7 @@ extension Palette {
   }
 }
 
-// MARK: type
-
-// Figtree sets the UI and JetBrains Mono the codes and keys, as on the desktop (tokens.css
-// --font-sans and --font-mono), from the static TTFs in Design/Fonts (SIL OFL 1.1, the same
-// families the phone bundles). Figtree has no Arabic letters: Noto Sans Arabic comes next in the
-// font's cascade list, glyph by glyph, the way the desktop's @font-face unicode-range does it.
-// Every size is a watch point scaled by Dynamic Type through UIFontMetrics
+// Figtree has no Arabic letters: Noto Sans Arabic comes next in the cascade list, glyph by glyph
 enum CapyFont {
   enum Weight { case regular, medium, semibold, bold, extrabold }
 
@@ -305,9 +275,6 @@ enum CapyFont {
   }
 }
 
-// The watch's type scale (points at the default Dynamic Type), from the desktop's sizes read on a
-// screen a third as wide: a title 17/700, body 15, a row's name 15/600, its preview 13, meta 11,
-// a day pill 12/600, a bubble 15, the link code 20 mono
 enum Type {
   static var title: Font { CapyFont.sans(17, .bold, style: .headline) }
   static var heading: Font { CapyFont.sans(15, .semibold, style: .headline) }
@@ -318,7 +285,6 @@ enum Type {
   static var meta: Font { CapyFont.sans(11, .regular, style: .caption2) }
   static var metaStrong: Font { CapyFont.sans(11, .semibold, style: .caption2) }
   static var pill: Font { CapyFont.sans(12, .semibold, style: .caption1) }
-  // a room row: its name, its last line and its time, read on a screen a third as wide as a sidebar
   static var rowName: Font { CapyFont.sans(14, .semibold, style: .subheadline) }
   static var rowPreview: Font { CapyFont.sans(12, .regular, style: .caption1) }
   static var rowTime: Font { CapyFont.sans(10.5, .regular, style: .caption2) }
