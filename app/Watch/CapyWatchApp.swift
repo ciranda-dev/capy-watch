@@ -3,10 +3,6 @@ import UserNotifications
 import WatchKit
 import os
 
-// Capy for Apple Watch. RootView draws the screens over AppModel, which Client.swift fills from the
-// worklet. The app delegate registers for pushes and the notification categories (room_message with
-// its Reply action), and hands the APNs token, a notification's Reply and its tap to Client.
-
 @main
 struct CapyWatchApp: App {
   @WKApplicationDelegateAdaptor(AppDelegate.self) var delegate
@@ -77,7 +73,7 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
     [.banner, .sound]
   }
 
-  // Reply runs here, in the background if need be: sent before this returns. A tap opens its room
+  // Reply is sent before this returns, in the background if need be
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let content = response.notification.request.content
     guard let room = content.userInfo["roomId"] as? String else {

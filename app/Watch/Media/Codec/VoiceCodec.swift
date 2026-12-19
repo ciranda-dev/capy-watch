@@ -3,24 +3,16 @@ import AVFoundation
 import Foundation
 import os
 
-// Opus through Apple's own codec (AVAudioConverter, kAudioFormatOpus: on watchOS, macOS and iOS),
-// no other dependency: the watch's recordings encoded as the desktop and the
-// phone encode theirs (mono, 48 kHz, 48 kbit/s, 20 ms packets), and everyone's decoded to play.
-
-/// Mono Float32 at 48 kHz: what the encoder takes and the decoder gives.
 let voiceFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false)!
 
 enum VoiceCodecError: Error, Equatable, Sendable {
     case noCodec
     case encodeFailed
     case decodeFailed
-    /// Longer once decoded than any device plays (5 min + 2 s).
     case tooLong
     case badFile
 }
 
-/// Encodes 48 kHz mono samples to Opus packets as they come, keeping nothing of them but the
-/// packets: `feed` a buffer whenever one is captured, `finish` once at the end.
 final class OpusEncoder: Sendable {
     let preSkip: UInt16
     let converter: AVAudioConverter
@@ -46,7 +38,6 @@ final class OpusEncoder: Sendable {
         preSkip = UInt16(clamping: converter.primeInfo.leadingFrames)
     }
 
-    /// Packets made from these samples (and what earlier calls left in the encoder).
     func feed(_ buffer: AVAudioPCMBuffer) throws -> [Data] {
         let queued = input.withLock { input in
             guard !input.ended, buffer.frameLength > 0 else { return false }
@@ -56,7 +47,6 @@ final class OpusEncoder: Sendable {
         return queued ? try drain() : []
     }
 
-    /// The last packets: what the encoder still holds is flushed. Nothing can be fed after.
     func finish() throws -> [Data] {
         let wasEnded = input.withLock { input in
             defer { input.ended = true }
@@ -92,14 +82,11 @@ final class OpusEncoder: Sendable {
     }
 }
 
-/// Cuts a stream of 48 kHz mono samples into the 20 ms frames whose energies make the waveform
-/// (VoiceMeta.waveform), keeping only each frame's energy and its last level for a live meter.
 struct FrameMeter {
     private(set) var energies: [Double] = []
     private var partial = 0.0
     private var partialCount = 0
     private(set) var samples = 0
-    /// The newest whole frame's level, 0 (silence) to 1, as the desktop's meter reads it.
     private(set) var level = 0.0
 
     init() {}
@@ -124,12 +111,10 @@ struct FrameMeter {
         self.samples += samples.count
     }
 
-    /// The frames so far with the last partial one counted as a frame (the phone counts the
-    /// encoder's frames, the last one padded).
+    // the last partial frame counts, as the phone counts the encoder's frames with the last one padded
     var allEnergies: [Double] { partialCount > 0 ? energies + [partial] : energies }
 }
 
-/// Turns any audio buffer into 48 kHz mono Float32 (the microphone's own format, or a WAV's).
 final class MonoResampler {
     let converter: AVAudioConverter?
     let input: AVAudioFormat
@@ -167,11 +152,8 @@ final class MonoResampler {
     }
 }
 
-/// Decodes a voice message (any WebM/Opus file: the watch's, Chromium's MediaRecorder's, the
-/// phone's ffmpeg's) to 16-bit 48 kHz mono in a file, in batches, never holding the whole of it.
 enum OpusDecoder {
-    /// Apple's decoder trims 120 samples by itself and ignores OpusHead's pre-skip when it is fed
-    /// bare packets: what is left of the pre-skip is dropped at the start.
+    // Apple's decoder trims 120 samples itself and ignores OpusHead's pre-skip on bare packets: the rest is dropped here
     static let appleTrim = 120
 
     struct Decoded: Equatable, Sendable {
@@ -181,7 +163,6 @@ enum OpusDecoder {
         var ms: Int { Int((Double(samples) * 1000 / 48000).rounded()) }
     }
 
-    /// The decoded samples of `demuxed`, handed over in batches of about a second.
     static func decode(_ demuxed: WebM.Demuxed, maxMs: Int? = VoiceRules.maxMs + VoiceRules.graceMs, into sink: (AVAudioPCMBuffer) throws -> Void)
         throws -> Decoded
     {
@@ -190,7 +171,6 @@ enum OpusDecoder {
         var asbd = AudioStreamBasicDescription(
             mSampleRate: 48000, mFormatID: kAudioFormatOpus, mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: UInt32(frames),
             mBytesPerFrame: 0, mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 0, mReserved: 0)
-        // decoded at the file's own channel count, then mixed down here as the mean of the channels
         guard let opus = AVAudioFormat(streamDescription: &asbd),
             let pcm = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: AVAudioChannelCount(channels), interleaved: false),
             let decoder = AVAudioConverter(from: opus, to: pcm)
@@ -222,7 +202,6 @@ enum OpusDecoder {
                     return nil
                 }
                 let slice = demuxed.packets[range]
-                // room for every packet of the batch: the batch's count times its largest
                 let buf = AVAudioCompressedBuffer(
                     format: opus, packetCapacity: AVAudioPacketCount(slice.count), maximumPacketSize: max(1, slice.map(\.count).max() ?? 1))
                 var offset: Int64 = 0
@@ -260,7 +239,6 @@ enum OpusDecoder {
         return Decoded(samples: total, channels: channels, packets: demuxed.packets.count)
     }
 
-    /// The mean of a buffer's channels.
     static func mono(_ buffer: AVAudioPCMBuffer) throws -> AVAudioPCMBuffer {
         let channels = Int(buffer.format.channelCount)
         if channels == 1 { return buffer }
@@ -277,8 +255,6 @@ enum OpusDecoder {
         return out
     }
 
-    /// Decodes `webm` into a 16-bit 48 kHz mono CAF at `url` (erased again if it fails). The file
-    /// is created where it is asked to be: under a `.complete`-protected directory on the watch.
     static func decodeToFile(_ webm: Data, to url: URL, maxMs: Int = VoiceRules.maxMs + VoiceRules.graceMs) throws -> Decoded {
         let demuxed = try WebM.demux(webm)
         try? FileManager.default.removeItem(at: url)
@@ -298,8 +274,7 @@ enum OpusDecoder {
     }
 }
 
-/// Data Protection for what holds someone's voice or photo on the watch: `.complete` (readable only
-/// while the watch is unlocked: none of it is needed in the background), excluded from backups.
+// .complete: readable only while unlocked, as none of it is needed in the background
 enum Protection {
     static func complete(_ url: URL) {
         #if !os(macOS)
@@ -311,7 +286,6 @@ enum Protection {
         try? u.setResourceValues(values)
     }
 
-    /// A directory whose new files are `.complete` by default.
     static func directory(_ url: URL) throws {
         #if os(macOS)
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -323,8 +297,6 @@ enum Protection {
     }
 }
 
-/// A WAV (or any file AVAudioFile reads) as 48 kHz mono buffers of about 100 ms, in order: the
-/// DEBUG `-voiceFixture` and the command-line tool feed recordings this way.
 func readMono(_ url: URL, chunk: AVAudioFrameCount = 4800, _ each: (AVAudioPCMBuffer) throws -> Void) throws {
     let file = try AVAudioFile(forReading: url)
     let resampler = try MonoResampler(from: file.processingFormat)

@@ -21,7 +21,6 @@ test('should answer a push even when watch.json can’t be read', async (t) => {
   t.alike(replies, ['null\n'], 'no room it can say')
 })
 
-// What bare-kit gives the extension's worklet: Bare.argv (its folder first) and Bare.IPC
 function stubBare(t, storage, ipc) {
   if (!globalThis.Bare) {
     globalThis.Bare = { argv: [storage], IPC: ipc }

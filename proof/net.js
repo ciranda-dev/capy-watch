@@ -1,6 +1,3 @@
-// Everything but the watch, in Node (test/helpers/net.js): a testnet, a real blind peer, the relay,
-// and two people as capy-worker runs them: Bruno, whose words device links the watch, and Ana, who
-// owns the room. Commands come as JSON lines on stdin, answers go as JSON lines on stdout.
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -15,7 +12,7 @@ const say = (line) => process.stdout.write(JSON.stringify(line) + '\n')
 const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex')
 
 let net = null
-const people = {} // name -> { device, roomId }
+const people = {}
 
 async function start({ delay = 0 }) {
   net = await startNet(root, { delay })
@@ -37,7 +34,6 @@ async function has(person, text) {
   return (await roomOf(person).getMessages({ limit: 100 })).some((m) => m.text === text)
 }
 
-// Bruno's words device links the code the watch shows, and Accept is pressed as soon as it asks
 function link({ nameplate, secret }) {
   const { session, account } = people.bo.device
   const started = Date.now()
@@ -49,7 +45,6 @@ function link({ nameplate, secret }) {
   return Promise.resolve()
 }
 
-// Once Ana's and Bruno's rooms took the watch's prekey (so what they write is wrapped to it)
 async function prekey({ writer }) {
   const key = b4a.from(writer, 'hex')
   const started = Date.now()
@@ -62,7 +57,6 @@ async function prekey({ writer }) {
   say({ prekey: times })
 }
 
-// Ana writes n messages and a photo, Bruno one from his Mac; then the blind peer holds all of it
 async function write({ n }) {
   const { device: ana, roomId } = people.ana
   const started = Date.now()
@@ -83,7 +77,6 @@ async function write({ n }) {
   say({ wrote: { n, last, photo: { id: photoId, sha: photoSha }, t: Date.now() - started } })
 }
 
-// Every device of Bruno's goes, and Ana's: only the blind peer keeps the room
 async function offline({ names = ['bo', 'ana'] } = {}) {
   for (const name of names) await people[name].device.close()
   say({ offline: names })
@@ -104,8 +97,6 @@ async function post({ text }) {
   say({ posted: { id, at, appended: Date.now() } })
 }
 
-// Ana's room lists the watch's message, then opens it (its secret from the watch's keys core,
-// through the blind peer), or for a voice message reads its bytes
 async function seen({ id, voice = false }) {
   const room = roomOf(people.ana)
   const started = Date.now()

@@ -3,10 +3,6 @@ const z32 = require('z32')
 const { STATUS } = require('capy-worker/lib/watchlink')
 const { topics } = require('../lib/push')
 
-// The app's side of the watch, over a stream (Bare.IPC in the worklet): newline-delimited JSON.
-// Requests { id, method, params }, replies { id, result } or { id, error }, events { event, data }.
-// Bytes (a photo, a voice message) go as base64. open() makes the watch, again after an erase;
-// push(token, topics) tells the gateway the push topics of the APNs token's watch.
 function serve(stream, open, { push = null } = {}) {
   let watch = null
   let ready = null
@@ -23,7 +19,6 @@ function serve(stream, open, { push = null } = {}) {
     ready.catch((err) => emit('error', { message: err.message }))
   }
 
-  // Each room's new and deleted messages, once
   function listen() {
     for (const room of watch.rooms.values()) {
       if (heard.has(room)) continue
@@ -34,7 +29,6 @@ function serve(stream, open, { push = null } = {}) {
     }
   }
 
-  // Every room's but a muted one's; none once the watch is erased
   async function register() {
     if (!token || !push) return
     const listened = watch.linked ? topics(watch.state).filter((t) => !watch.room(t.roomId).muted) : []
@@ -66,7 +60,6 @@ function serve(stream, open, { push = null } = {}) {
       return { linked: watch.linked }
     },
 
-    // The code to show; the link's steps and its end come as 'link' events
     startLink() {
       if (watch.linked) throw new Error('Already linked')
       if (linking) cancel(linking)
@@ -116,13 +109,11 @@ function serve(stream, open, { push = null } = {}) {
       return { data: b4a.toString(bytes, 'base64') }
     },
 
-    // A voice message's WebM, to play
     async voice({ room, message }) {
       const bytes = await roomOf(room).voice(message)
       return { data: b4a.toString(bytes, 'base64') }
     },
 
-    // { id, held }: held false when no blind peer has it yet (it goes the next time the app runs)
     send({ room, text }) {
       return watch.send(room, text)
     },
@@ -131,12 +122,10 @@ function serve(stream, open, { push = null } = {}) {
       return watch.sendVoice(room, b4a.from(webm, 'base64'), { duration, waveform })
     },
 
-    // { held }: a blind peer has everything this watch wrote in the room (what "Not sent yet" waits for)
     async held({ room }) {
       return { held: await roomOf(room).held({ wait: 0 }) }
     },
 
-    // The app back on screen: again through the relay if its session went while asleep
     reconnect() {
       watch.reconnect()
       return {}
@@ -148,7 +137,6 @@ function serve(stream, open, { push = null } = {}) {
       return {}
     },
 
-    // "Remove this watch": everything it kept goes, and it can be linked again
     async erase() {
       if (linking) await cancel(linking)
       heard.clear()
@@ -214,7 +202,6 @@ function cancel(run) {
   return run.cancel()
 }
 
-// How a link ended, as the app shows it
 function endOf(result, run) {
   if (result.statuses) {
     const added = result.statuses.filter((status) => status === STATUS.added).length
@@ -227,8 +214,7 @@ function endOf(result, run) {
   return { state: 'gone', data: result.gone || null }
 }
 
-// Only well-typed fields, as Swift decodes them: one odd field must not hide the whole page
-// index: its place in the message's files, what file() takes
+// only well-typed fields, as Swift decodes them: one odd field must not hide the whole page
 function fileOf(file, index) {
   const { name, type, size, width, height, preview, duration } = file || {}
   return {

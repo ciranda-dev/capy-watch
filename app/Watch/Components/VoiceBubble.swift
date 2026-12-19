@@ -1,12 +1,8 @@
 import SwiftUI
 
-// A voice message's bars (voice.js 779-788, chat.css .voice__wave): 48 rounded bars, each its height
-// of the bubble's band, the played part in the accent (on your bubble, the on-accent ink), the rest
-// quieter. A message whose bars nobody measured (none, or all alike) is a plain line, never bars that
-// look measured (the desktop's AUDIT D23)
 struct VoiceBars: View {
   let waveform: [Int]
-  var played: Double = 0 // 0…1
+  var played: Double = 0
   var mine = false
   var height: CGFloat = 22
   var count = 48
@@ -15,8 +11,7 @@ struct VoiceBars: View {
 
   var body: some View {
     let p = theme.palette
-    // Always-On (the wrist down) shows no one's voice: the bars are drawn plain, as the words are
-    // redacted
+    // Always-On (the wrist down) shows no one's voice: the bars are drawn plain, as the words are redacted
     let plain = redaction.contains(.privacy) || waveform.isEmpty || waveform.allSatisfy { $0 == waveform[0] }
     let on = mine ? p.onAccent : p.accent
     let off = mine ? p.onAccent.opacity(0.4) : p.text4
@@ -37,9 +32,6 @@ struct VoiceBars: View {
   }
 }
 
-// A voice message in its bubble: one round button (Download with its size,
-// then a ring with the percent, then play and pause), the bars with the played part, and the time.
-// Nothing comes before the tap. Refused: the desktop's words; can't decode: "Can't play"
 struct VoiceBubble: View {
   let roomId: String
   let message: MessageRow
@@ -124,14 +116,12 @@ struct VoiceBubble: View {
     .disabled(blocked)
   }
 
-  /// A refused, unfinished or locked message can't be fetched, nor one of this watch's own until it
-  /// is sent (its writer append is what tells members it is whole).
+  // one of this watch's own can't be fetched until sent: its writer append is what tells members it is whole
   private var blocked: Bool { voice.state != .ready || unsent }
   // still on its way from this watch, or not sent (one waiting for a blind peer plays)
   private var unsent: Bool { message.mine && (message.send == .sending || message.send == .failed) }
   private var needsDownload: Bool { !center.cached.contains(key) }
 
-  /// Beside the time: what a tap brings, and how far it is.
   private func short(_ phase: MediaCenter.Phase) -> LocalizedStringKey? {
     guard voice.state == .ready, !unsent else { return nil }
     switch phase {
@@ -141,7 +131,6 @@ struct VoiceBubble: View {
     }
   }
 
-  /// Under it, whole: why it can't play.
   private func note(_ phase: MediaCenter.Phase) -> LocalizedStringKey? {
     switch voice.state {
     case .tooLong: return "Voice messages are up to 5 minutes, so Capy didn’t take this one in"
@@ -181,8 +170,6 @@ struct VoiceBubble: View {
   }
 }
 
-// A photo in its bubble: its 256 px preview at the picture's own aspect (from the box, no
-// request), or "Photo" with its size when there is none; a tap opens it full screen
 struct PhotoBubble: View {
   let photos: [PhotoRow]
   let mine: Bool
@@ -231,7 +218,6 @@ struct PhotoBubble: View {
   }
 }
 
-// Previews decoded once (libwebp for the WebP ones), kept in memory while the app runs
 @MainActor
 enum Previews {
   private static let cache = NSCache<NSData, CGImage>()

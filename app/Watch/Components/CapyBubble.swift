@@ -1,17 +1,9 @@
 import SwiftUI
 
-// A message bubble (chat.css .bubble): someone's on the raised surface with a hairline, yours
-// the accent (the desktop's gradient from accent-light to the accent, its ink on-accent), 18
-// radius with the corner nearest the sender's edge at 6 for the last of a group. Code in it
-// is JetBrains Mono on the code surface, inline as a chip and a block as a band with its
-// language on a head row, every space kept. A photo, file, voice or video message is a small
-// card that says it opens on another device: the watch shows text only and says so. Under the
-// bubble its meta: the time, and on yours Sent / Seen or Sending… / Not sent yet / Not sent · Retry
 struct CapyBubble: View {
   let message: MessageRow
   var lastOfGroup = true
   var onRetry: (() -> Void)? = nil
-  // a voice message or photos the watch opens on a tap
   var roomId = ""
   var onPhoto: ((Int) -> Void)? = nil
   @Environment(\.theme) private var theme
@@ -44,7 +36,6 @@ struct CapyBubble: View {
   private var shape: UnevenRoundedRectangle {
     let r = Theme.Radius.bubble
     let t = lastOfGroup ? Theme.Radius.bubbleTail : r
-    // the tail corner is at the sender's edge: bottom-trailing on yours, bottom-leading on theirs
     return message.mine
       ? UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: r, bottomTrailingRadius: t, topTrailingRadius: r)
       : UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: t, bottomTrailingRadius: r, topTrailingRadius: r)
@@ -132,7 +123,6 @@ struct CapyBubble: View {
   }
 }
 
-// The words of a message with its code runs
 struct MessageBody: View {
   let text: String
   let mine: Bool
@@ -179,8 +169,6 @@ struct MessageBody: View {
   }
 }
 
-// What the watch can't open: a small card inside the bubble with the kind, the name or length,
-// and the plain truth that it opens on another device
 struct AttachmentCard: View {
   let icon: IconName
   let title: LocalizedStringKey

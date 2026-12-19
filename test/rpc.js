@@ -11,7 +11,6 @@ const { startNet, device, synced, until } = require('./helpers/net')
 const fetch = globalThis.fetch || require('bare-fetch')
 const SLOW = { timeout: 300000 }
 
-// The app's end of the worklet's IPC: call() and the events heard
 function app(t, open, opts) {
   const ipc = new EventEmitter()
   const replies = new Map()
@@ -28,7 +27,6 @@ function app(t, open, opts) {
     server,
     events,
     send: (text) => ipc.emit('data', b4a.from(text)),
-    // a request in two chunks, split inside the first character of `inside`
     split(request, inside) {
       const id = ++next
       const bytes = b4a.from(JSON.stringify({ id, ...request }) + '\n')

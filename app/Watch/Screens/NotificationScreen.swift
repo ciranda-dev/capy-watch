@@ -2,14 +2,10 @@ import SwiftUI
 import UserNotifications
 import WatchKit
 
-// The look of a room_message notification (the category the app delegate registers): the
-// capybara, the room's name as the title and the message's text, or "New messages" while its
-// key hasn't come. The system draws the Reply action under it from the category, with the same
-// words the room's composer uses. Grouped by thread: the pusher sets thread-id to the room's id
 struct NotificationScreen: View {
   let title: String
   let text: String
-  let opened: Bool // false: the text can't be opened yet
+  let opened: Bool
   @Environment(\.theme) private var theme
 
   var body: some View {
@@ -58,8 +54,6 @@ final class RoomMessageNotificationController: WKUserNotificationHostingControll
   override func didReceive(_ notification: UNNotification) {
     let content = notification.request.content
     title = content.title
-    // The text is in the body once the service extension opened it; the empty body of a push
-    // whose key isn't here yet, or whose proof failed, shows as "New messages"
     text = content.body
     opened = !content.body.isEmpty && content.userInfo["opened"] as? Bool != false
   }

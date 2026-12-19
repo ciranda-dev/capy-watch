@@ -3,18 +3,12 @@ import Foundation
 import ImageIO
 import libwebp
 
-// Photos, view only. Every Capy preview and profile photo is a WebP, which
-// watchOS's ImageIO doesn't decode: libwebp's decoder (Google's, BSD-3-Clause, docs/THIRD-PARTY.md)
-// does those. Everything else (JPEG, PNG, HEIC, GIF's first frame) goes through ImageIO. Nothing is
-// ever decoded at its full size: a picture becomes at most the size it is shown at.
+// every Capy preview and profile photo is a WebP, which watchOS's ImageIO doesn't decode: libwebp does those
 
 enum WatchImage {
-    /// The most pixels on a side any picture is decoded to (a watch's screen is under 500 px wide;
-    /// twice its longer side).
+    // the decode cap: about twice a watch screen's longer side (under 500 px)
     static let maxSide = 1024
 
-    /// `data:image/webp;base64,…` (or jpeg, png), as a preview carries its picture (files.js
-    /// `PREVIEW`): the picture's bytes, or nil for anything else. At most 96 KiB of characters.
     static func dataURL(_ s: String) -> Data? {
         guard s.utf8.count <= 96 * 1024 else { return nil }
         for prefix in ["data:image/webp;base64,", "data:image/jpeg;base64,", "data:image/png;base64,"] where s.hasPrefix(prefix) {
@@ -27,16 +21,13 @@ enum WatchImage {
         data.count >= 12 && data.prefix(4) == Data("RIFF".utf8) && data[data.startIndex + 8..<data.startIndex + 12] == Data("WEBP".utf8)
     }
 
-    /// A picture's bytes decoded to at most `maxPixels` on its longer side, keeping its aspect.
-    /// WebP through libwebp (scaled while it decodes), the rest through ImageIO's thumbnailer.
     static func decode(_ data: Data, maxPixels: Int = maxSide) -> CGImage? {
         if isWebP(data) { return webp(data, maxPixels: maxPixels) }
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         return thumbnail(source, maxPixels: maxPixels)
     }
 
-    /// A downloaded file decoded to at most `maxPixels` on its longer side, never whole: ImageIO
-    /// reads it from the file with no cache (a 12 MP photo never becomes a 48 MB bitmap).
+    // never decoded whole: a 12 MP photo never becomes a 48 MB bitmap
     static func decodeFile(_ url: URL, maxPixels: Int = maxSide) -> CGImage? {
         if let head = try? FileHandle(forReadingFrom: url).read(upToCount: 12), isWebP(head) {
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
@@ -56,7 +47,6 @@ enum WatchImage {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
-    /// libwebp's advanced decoder with scaling: the picture is made at the shown size directly.
     static func webp(_ data: Data, maxPixels: Int) -> CGImage? {
         var config = WebPDecoderConfig()
         guard WebPInitDecoderConfig(&config) != 0 else { return nil }

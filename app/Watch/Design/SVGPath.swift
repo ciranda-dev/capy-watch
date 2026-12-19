@@ -1,9 +1,5 @@
 import SwiftUI
 
-// Reads SVG path data (M L H V C S Q T A Z, absolute and relative) into a SwiftUI Path, so the
-// icons, the capybara and the flags are the desktop's own shapes (renderer/js/ui/icons.js,
-// brand/capy-logo-*.svg, views/settings/flags.js) and never a redrawing of them. Arcs are turned
-// into cubic curves (the SVG implementation notes' centre parameterization, F.6.5)
 enum SVGPath {
   static func path(_ d: String) -> Path {
     var p = Path()
@@ -107,7 +103,7 @@ enum SVGPath {
     return p
   }
 
-  // An elliptical arc as cubic curves, at most 90° each
+  // an elliptical arc as cubic curves, at most 90° each (SVG implementation notes, F.6.5)
   private static func arc(
     _ p: inout Path, from a: CGPoint, to b: CGPoint, rx rxIn: CGFloat, ry ryIn: CGFloat,
     rotation: CGFloat, large: Bool, sweep: Bool
@@ -170,7 +166,6 @@ enum SVGPath {
     }
   }
 
-  // A rounded rectangle as SVG draws <rect rx>, and a circle, so a whole icon is one Path
   static func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, rx: CGFloat = 0) -> Path {
     Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: rx)
   }
@@ -183,8 +178,7 @@ enum SVGPath {
     Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: 2 * rx, height: 2 * ry))
   }
 
-  // The tokenizer: commands are letters, numbers may run together ("4.5 4.5" or "-3-4") and a
-  // flag is a single 0 or 1 that may touch the next number
+  // numbers may run together ("4.5 4.5" or "-3-4") and a flag is a single 0 or 1 that may touch the next number
   private struct Scanner {
     let chars: [Character]
     var i = 0

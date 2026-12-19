@@ -1,6 +1,5 @@
 name: CapyWatch
 include:
-  # what ../build.sh bundle links: the addons the worklets load, as xcframeworks
   - addons/addons.yml
 options:
   bundleIdPrefix: dev.ciranda
@@ -9,11 +8,9 @@ options:
   deploymentTarget:
     watchOS: "10.0"
 packages:
-  # ../vendor/bare-kit-swift is bare-watchos's, with its BareKit.xcframework (BARE_KIT_LOCAL=1)
   BareKit:
     path: ../vendor/bare-kit-swift
-  # libwebp 1.6.0 built from source: watchOS's ImageIO doesn't decode WebP, which every Capy
-  # preview is (docs/THIRD-PARTY.md)
+  # libwebp from source: watchOS's ImageIO doesn't decode WebP, which every Capy preview is
   libwebp:
     url: https://github.com/SDWebImage/libwebp-Xcode.git
     revision: 2b5256c29ff4e20f2a0d5ee863b62b1a22144434
@@ -27,8 +24,6 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     # Bare Kit has no x64 simulator slice for watchOS
     EXCLUDED_ARCHS[sdk=watchsimulator*]: x86_64
-    # The gateway's relay (https in a release) and the blind peers that keep the rooms, comma
-    # separated: set for a build, as `xcodebuild CAPY_RELAY_URL=https://… CAPY_BLIND_PEERS=…`
     CAPY_RELAY_URL: ""
     CAPY_BLIND_PEERS: ""
   configs:
@@ -51,12 +46,11 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
-        # Watch/Info.plist is merged into the generated one: the fonts, the languages, the relay
         INFOPLIST_FILE: Watch/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Capy
         INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKWatchOnly: YES
-        # asked on the first tap of the mic button, never at launch; translated in Watch/InfoPlist.xcstrings
+        # translated in Watch/InfoPlist.xcstrings: change both
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Capy records a voice message only while you tap to record, and sends it only when you tap Send."
         CODE_SIGN_ENTITLEMENTS: Watch/CapyWatch.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -83,7 +77,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
         ENABLE_DEBUG_DYLIB: NO
         ENABLE_PREVIEWS: NO
-        # Bare Kit and the addons, from the app's Frameworks
         LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
     dependencies:
       - package: BareKit
@@ -95,5 +88,4 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
-        # the App Group whose container holds what the app's worklet keeps
         CapyAppGroup: group.dev.ciranda.capywatch

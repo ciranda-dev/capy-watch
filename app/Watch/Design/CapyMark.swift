@@ -1,8 +1,5 @@
 import SwiftUI
 
-// The capybara: brand/capy-logo-gradient.svg (the UI's mark) and capy-logo-brown.svg, drawn
-// shape by shape from the brand's own SVG on their 400 × 400 board. Lilac in the UI, as the
-// desktop's onboarding and empty room; brown where the desktop shows the brown one
 struct CapyMark: View {
   var size: CGFloat = 64
   var brown = false
@@ -72,8 +69,6 @@ struct CapyMark: View {
   }
 }
 
-// The puddle the capybara wakes up from in the desktop's splash and sits over in an empty room
-// (chat.css .empty-room__mark): a soft accent glow under the mark, nothing more on a watch
 struct CapyOverPuddle: View {
   @Environment(\.theme) private var theme
   var size: CGFloat = 64

@@ -1,7 +1,3 @@
-// The headless proof: a watch linked to Bo's account, then every other device of Bo's off (and
-// Ana's too, while the watch reads), the watch alone under Bare with QuickJS-NG through the relay.
-//   node proof/run.js [--n 200] [--members] [--ecores] [--delay <ms>] [--bare <bare>] [--out <file>]
-// Each watch process runs under /usr/bin/time -l (peak memory footprint is what watchOS acts on).
 const { spawn } = require('child_process')
 const readline = require('readline')
 const path = require('path')
@@ -16,7 +12,7 @@ const flag = (name, fallback) => {
 const N = Number(flag('n', '200'))
 const MEMBERS = argv.includes('--members')
 const ECORES = argv.includes('--ecores') // the watch alone at background QoS: macOS's E-cores
-const DELAY = Number(flag('delay', '0')) // ms each HTTP request waits at the relay: a far relay, emulated
+const DELAY = Number(flag('delay', '0'))
 const BARE = flag('bare', path.join(__dirname, 'bare/build/bin/bare'))
 const OUT = flag('out', null)
 
@@ -34,7 +30,6 @@ const check = (ok, what, detail = '') => {
   console.log((ok ? 'ok   ' : 'FAIL ') + what + (detail ? ' (' + detail + ')' : ''))
 }
 
-// A child that speaks JSON lines: send(cmd) and next(predicate) for the line that matches
 function child(cmd, args, name) {
   const proc = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] })
   const lines = []
@@ -106,7 +101,7 @@ function watchProcess(storage, ready, { ecores = false } = {}) {
   return child('/usr/bin/time', args, 'watch')
 }
 
-// What /usr/bin/time -l said of a process
+// peak memory footprint is what watchOS acts on
 function timeOf(stderr) {
   const out = {}
   const real = stderr.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/)
@@ -131,7 +126,6 @@ async function main() {
     const { ready } = await net.next((l) => l.ready)
     console.log('net ready: relay ' + ready.relay)
 
-    // 1. The link, with Bo's words device online
     const a = watchProcess(storage, ready)
     a.send({ cmd: 'open' })
     await a.next((l) => 'opened' in l)
@@ -157,7 +151,6 @@ async function main() {
     await a.exited
     result.steps.link.time = timeOf(a.stderr)
 
-    // 2. Ana writes, Bo writes once, then every device but the blind peer goes
     net.send({ cmd: 'write', n: N })
     const { wrote } = await net.next((l) => l.wrote, 600000)
     result.steps.write = wrote
@@ -165,7 +158,6 @@ async function main() {
     await net.next((l) => l.offline)
     console.log('Bo’s and Ana’s devices are off')
 
-    // 3. The watch alone: a cold start, the newest page, a photo
     const b = watchProcess(storage, ready, { ecores: ECORES })
     b.send({ cmd: 'open' })
     const opened = await b.next((l) => 'opened' in l)
@@ -199,7 +191,6 @@ async function main() {
     )
     result.steps.photo = { ...photo, t: photoAt }
 
-    // 4. Ana comes back and writes: the watch hears it
     net.send({ cmd: 'online', name: 'ana' })
     await net.next((l) => l.online)
     b.send({ cmd: 'next' })
@@ -217,7 +208,6 @@ async function main() {
       sinceAppend: received.at - posted.appended
     }
 
-    // 5. The watch answers, with Bo's Mac still off
     b.send({ cmd: 'send', text: 'On the train, 10 min' })
     const { sent } = await b.next((l) => l.sent)
     net.send({ cmd: 'seen', id: sent.id })

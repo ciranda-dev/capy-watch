@@ -2,46 +2,42 @@ import Foundation
 import Observation
 import SwiftUI
 
-// What the app shows, as plain values, and the hooks Client.swift fills in over the worklet. The
-// screens read this through RootView and never the network. Nothing here is sample data: a fresh
-// model is a watch that isn't linked, with no rooms
 @Observable
 final class AppModel {
   enum Phase: Hashable {
     case notLinked
     case linking
     case linked
-    case broken(StateKind) // the worklet didn't start, what it keeps didn't open, or an erase failed
+    case broken(StateKind)
   }
 
   var phase: Phase = .notLinked
   var link: LinkState = .idle
   var connection: Connection = .ok
   var rooms: RoomsState = .loading
-  var messages: [String: [MessageRow]] = [:] // by room id
-  var firstUnread: [String: String] = [:] // by room id: the message the NEW MESSAGES line goes before
-  var updating = false // older pages of the history are on their way: said quietly, never in the way
-  var pushFailed = false // the APNs token didn't reach the gateway: said in Settings
+  var messages: [String: [MessageRow]] = [:]
+  var firstUnread: [String: String] = [:]
+  var updating = false
+  var pushFailed = false
   var language: Language? = Settings.language {
     didSet { Settings.language = language }
   }
 
-  // Filled in by the link and the client; no-ops until then, so every screen works without them
+  // no-ops until the link and the client fill them in, so every screen works without them
   var startLink: () -> Void = {}
   var cancelLink: () -> Void = {}
   var send: (_ roomId: String, _ text: String) -> Void = { _, _ in }
   var retry: (_ roomId: String, _ messageId: String) -> Void = { _, _ in }
   var removeWatch: () -> Void = {}
   var reconnect: () -> Void = {}
-  var tryAgain: () -> Void = {} // what the watch keeps, read again after it didn't open
-  var openedRoom: (_ roomId: String) -> Void = { _ in } // the NEW MESSAGES line moves on
-  var loadOlder: (_ roomId: String) -> Void = { _ in } // the room's older messages, from its history
-  // a voice message: the mic's tap (the microphone is asked for then), and Send in the review
+  var tryAgain: () -> Void = {}
+  var openedRoom: (_ roomId: String) -> Void = { _ in }
+  var loadOlder: (_ roomId: String) -> Void = { _ in }
   var startRecording: (_ recorder: VoiceRecorder) -> Void = { _ in }
   var sendRecording: (_ roomId: String, _ recorder: VoiceRecorder) -> Void = { _, _ in }
-  var openRoom: String? = nil // a room to open (a notification's tap, a DEBUG launch's -openRoom)
-  var replyFocus: ReplyFocus? = nil // the room opened from a notification: its reply in view, a failed reply's words back
-  var showRoomList = 0 // bumped by a tap on a notification for a room this watch doesn't hold
+  var openRoom: String? = nil
+  var replyFocus: ReplyFocus? = nil
+  var showRoomList = 0
 
   var version: String {
     let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -50,16 +46,12 @@ final class AppModel {
   }
 }
 
-// A room opened from a notification: the reply is brought into view, with the words of a reply
-// that couldn't go back in it (kept on the watch until then, never in the notification)
 struct ReplyFocus: Equatable {
   let roomId: String
   let draft: String?
   let id = UUID()
 }
 
-// The watch's own settings: the language picked here (nil: match the watch). Kept in the
-// app's defaults, never in the account
 enum Settings {
   private static let languageKey = "capy.language"
   static var language: Language? {
@@ -72,8 +64,6 @@ enum Settings {
   }
 }
 
-// The one place the phase picks a screen. The language picked in Settings applies in place: the
-// locale and the layout direction go into the environment
 struct RootView: View {
   @Environment(AppModel.self) private var model
   @State private var path = NavigationPath()

@@ -3,9 +3,6 @@ const { URLSession, URLRequest } = require('bare-foundation')
 const Watch = require('..')
 const { serve } = require('./rpc')
 
-// The app's worklet: capy-watch in Bare (QuickJS-NG), served to Swift over Bare.IPC (rpc.js).
-// Bare.argv: the folder it keeps its data in, the gateway's relay URL, the blind peers' keys
-// (comma separated). A watch gives an app no sockets, so its only network is URLSession.
 const [storage, relay, blindPeers = ''] = Bare.argv
 
 const rpc = serve(

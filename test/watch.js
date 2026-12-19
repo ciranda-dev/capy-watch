@@ -11,14 +11,12 @@ const { startNet, device, synced, until } = require('./helpers/net')
 const fetch = globalThis.fetch || require('bare-fetch')
 const SLOW = { timeout: 300000 }
 const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', name))
-// what the desktop's MediaRecorder made of speech.wav, and the same speech's length and bars
 const recorded = JSON.parse(fixture('voice-desktop.json')).pieces.map((piece) =>
   b4a.from(piece, 'base64')
 )
 const { duration, waveform } = JSON.parse(fixture('voice-watch.meta.json'))
 const measured = { duration, waveform }
 
-// Ana owns a room, Bruno joined it; Bruno's words device links a watch
 async function linked(t) {
   const root = await t.tmp()
   const net = await startNet(root)
@@ -49,7 +47,6 @@ async function linked(t) {
   return { net, ana, bruno, roomId, brunoRoom, watch, storage, result, states, label }
 }
 
-// A voice message as the desktop sends one: the message, its pieces as they are recorded, its end
 async function speak(person, roomId, { end = true } = {}) {
   const clipId = await person.account.startClip(roomId, { kind: 'voice' })
   for (const piece of recorded) await person.account.addClipChunk(roomId, clipId, piece)
@@ -94,7 +91,6 @@ test(
     await bruno.close()
     await ana.close()
 
-    // the watch alone, started again: only the blind peer has the room
     const alone = new Watch(storage, {
       relay: net.relay,
       fetch,
@@ -127,7 +123,6 @@ test(
     )
     t.alike(await room.voice(spoken.id), b4a.concat(recorded), 'and its WebM, from its own core')
 
-    // Ana again: what she writes comes to the watch, and what the watch writes to her
     const back = await device(net, 'ana')
     t.teardown(() => back.close())
     const heard = new Promise((resolve) => room.once('message', resolve))
@@ -301,7 +296,6 @@ test('should end the link when the other device declines it', SLOW, async (t) =>
   t.absent(fs.existsSync(path.join(storage, 'watch.json')), 'and keeps nothing')
 })
 
-// A watch whose relay never answers: what it does on its own, with no network
 async function offline(t) {
   const storage = path.join(await t.tmp(), 'watch')
   const watch = new Watch(storage, { relay: 'http://127.0.0.1:1', fetch: () => new Promise(noop) })

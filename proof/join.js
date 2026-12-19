@@ -1,7 +1,3 @@
-// What blind-pairing through the relay gives the watch next: a relayed candidate (non-custodial, as
-// the watch is) joins an open Capy room by its invite, Ana's device letting it in as any member's
-// does (Room#_onrequest: an add-writer with the join it signed over the invite's topic)
-//   node proof/join.js
 const os = require('os'),
   fs = require('fs'),
   path = require('path')

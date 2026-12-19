@@ -14,23 +14,11 @@ const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
 const state = require('./lib/state')
 
-const ROTATE_CHECK = 60 * 60 * 1000 // ms between checks for a prekey to rotate while it runs
-const HOLD_WAIT = 20 * 1000 // ms a sent message may take to reach a blind peer
-const RETRY = 5000 // ms before a new session through the relay, once the last one went
-
-// Capy on an Apple Watch: a light device of the person's account. It has no UDP, so its only
-// network is @ciranda/dht-relay over HTTP (@ciranda/dht-relay-http), always non-custodial: its
-// keys stay here, Noise runs end to end, the relay forwards ciphertext. It never runs Autobase's
-// apply: it reads each room's writers from the blind peers that keep the room (and from members
-// online, on the room's topic), and writes as a light writer that the members' devices take in.
-// What it keeps (watch.json, lib/state.js): the account as the link gave it,
-// its device key pair, and per room the keys, the writers and the private halves of its prekeys.
-// The key pairs of its own cores come from its device key, so nothing else is kept for them.
+const ROTATE_CHECK = 60 * 60 * 1000
+const HOLD_WAIT = 20 * 1000
+const RETRY = 5000
 
 class Watch extends ReadyResource {
-  // relay: the relay's URL; fetch(url, { method, headers, body }) its HTTP client (URLSession on
-  // a watch, bare-fetch here); blindPeers: the keys of the blind peers that keep the rooms;
-  // members: also look each room's members up on its topic (the relay then learns the topics)
   constructor(storage, { relay, fetch, blindPeers = [], members = true }) {
     super()
     this.members = members
@@ -42,16 +30,14 @@ class Watch extends ReadyResource {
     this.blindPeers = blindPeers
     this.state = null
     this.rooms = new Map()
-    this.linking = null // the mailbox of the link that runs
+    this.linking = null
     this.rotating = null
     this.retrying = null
     this.saving = Promise.resolve()
     this._connect()
   }
 
-  // A session through the relay, and the swarm and blind peering over it. The relay ends a
-  // session it hasn't heard from for a while (a watch asleep), and then everything over it is
-  // gone: a new one is made, its rooms joined and its cores filed again
+  // the relay ends an idle session (a watch asleep), so a new one is made, its rooms joined and cores filed again
   _connect() {
     const relay = new Stream(this.relay, { fetch: this.fetch })
     this.dht = new RelayedDHT(relay, { custodial: false })
@@ -77,7 +63,6 @@ class Watch extends ReadyResource {
     await this.swarm.destroy()
   }
 
-  // Again through the relay now if the last session went (the app back on screen)
   reconnect() {
     if (this.closing || !this.dht.destroyed) return
     clearTimeout(this.retrying)
@@ -88,7 +73,7 @@ class Watch extends ReadyResource {
 
   _join(room) {
     room.keepWith(this.peering)
-    // members online too, as a client of the room's topic (the relay can't take connections)
+    // as a client of the room's topic: the relay can't take connections
     if (this.members) this.swarm.join(room.discoveryKey, { server: false, client: true })
   }
 
@@ -96,7 +81,7 @@ class Watch extends ReadyResource {
     try {
       await this.store.ready()
       await fs.promises.mkdir(this.storage, { recursive: true })
-      this.state = await state.read(this.file) // null: not linked yet
+      this.state = await state.read(this.file)
       if (this.state) await this._openRooms()
     } catch (err) {
       await this._close().catch(noop) // ReadyResource doesn't close what a failed open started
@@ -108,9 +93,6 @@ class Watch extends ReadyResource {
     return this.state !== null
   }
 
-  // A new code to show: { code, label, expires, done, cancel }. done resolves with the link's
-  // result once it ended (expired: true when LINK_FOR went by first), label is how the account
-  // lists this watch, cancel() stops it; onstate hears its steps (lib/link.js)
   startLink({ onstate } = {}) {
     const code = newCode()
     const device = crypto.keyPair()
@@ -177,7 +159,7 @@ class Watch extends ReadyResource {
     return result
   }
 
-  // A new prekey in each room once a day, sending or not: senders wrap only to recent ones
+  // a new prekey in each room once a day, sending or not: senders wrap only to recent ones
   async _publish() {
     for (const room of this.rooms.values()) {
       // said only to the app's listeners: an 'error' nobody hears throws (before a link's end)
@@ -209,8 +191,6 @@ class Watch extends ReadyResource {
     return room
   }
 
-  // { id, held }: held once a blind peer has it, so it goes out even if the watch sleeps now;
-  // otherwise it goes the next time the watch runs
   async send(roomId, text) {
     const room = await this._ready(roomId)
     const id = await room.send(text)
@@ -223,8 +203,7 @@ class Watch extends ReadyResource {
     return { id, held: await room.held({ wait: HOLD_WAIT }) }
   }
 
-  // A room to send in: its own prekey current, and the others' read when none it has is
-  // (a cold start from a notification's reply reads no page)
+  // reads the others' prekeys when none is known: a cold start from a notification's reply reads no page
   async _ready(roomId) {
     const room = this.room(roomId)
     await room.publish()
@@ -240,7 +219,6 @@ class Watch extends ReadyResource {
     return saved
   }
 
-  // Forgets the account: closed, then everything it kept is erased, and it can be linked again
   async erase() {
     await this.close()
     await fs.promises.rm(this.storage, { recursive: true, force: true })

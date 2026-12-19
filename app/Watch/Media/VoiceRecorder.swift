@@ -4,33 +4,23 @@ import Foundation
 import Observation
 import WatchKit
 
-// Recording a voice message on the watch: the microphone is asked for on
-// the first tap of the mic button, never before; while the app is in front only. The microphone's
-// samples go straight to the Opus encoder (VoiceTake): only the packets are written, in the
-// recording's protected folder, and per 20 ms frame only its energy for the bars. A minute at most;
-// leaving the foreground, a call or Siri, or the input going away stops it into the review, never
-// sends and never discards. Review: play it back, Discard, Send. Once sent, the folder goes.
 @MainActor
 @Observable
 final class VoiceRecorder {
   enum Phase: Equatable {
     case idle
-    case asking // the system's microphone sheet is up
-    case denied // "Allow the microphone in Settings → Privacy & Security → Microphone"
+    case asking
+    case denied
     case recording
     case review
     case sending
-    case failed // the microphone or the encoder failed: nothing was kept
+    case failed
   }
 
   var phase: Phase = .idle
-  /// ms recorded so far (the review: the message's length)
   var elapsed = 0
-  /// the newest levels, 0…1, one a 20 ms frame, for the live bars
   var levels: [Double] = []
-  /// the recording stopped at the watch's minute
   var reachedLimit = false
-  /// the review's take and its playback
   private(set) var take: VoiceTake.Result?
   var reviewPlaying = false
   var reviewPosition = 0.0
@@ -49,9 +39,6 @@ final class VoiceRecorder {
   private var reviewFile: URL?
   private var reviewTimer: Timer?
 
-  // MARK: recording
-
-  /// The mic button's tap: asks for the microphone the first time, then records.
   func start() {
     guard phase == .idle || phase == .denied || phase == .failed else { return }
     #if DEBUG
@@ -76,8 +63,7 @@ final class VoiceRecorder {
   }
 
   #if DEBUG
-  /// DEBUG only: `-voiceFixture <path to a WAV>` feeds that file, at its own pace, through the very
-  /// path the microphone's samples take (the simulator gets no microphone).
+  // DEBUG only: feeds a WAV through the microphone's path (the simulator gets no microphone)
   static var fixture: URL? {
     UserDefaults.standard.string(forKey: "voiceFixture").map { URL(fileURLWithPath: $0) }
   }
@@ -172,7 +158,6 @@ final class VoiceRecorder {
     }
   }
 
-  /// Stop: into the review (shorter than 600 ms records nothing).
   func stop() {
     guard phase == .recording, let take = recording else { return }
     stopCapture()
@@ -207,8 +192,6 @@ final class VoiceRecorder {
     observers = []
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
-
-  // MARK: the review
 
   func togglePlayback() {
     if reviewPlaying {
@@ -256,15 +239,12 @@ final class VoiceRecorder {
     reviewFile = nil
   }
 
-  /// Discard: the recording's folder goes (nothing of it stays), from a recording or the review.
   func discard() {
     if phase == .recording { stopCapture() }
     abandon()
     phase = .idle
   }
 
-  /// Send: `deliver` takes the WebM, its length and its bars to the worklet; then the folder goes,
-  /// sent or not.
   func send(_ deliver: (_ webm: Data, _ duration: Int, _ waveform: [Int]) async throws -> Void) async -> Bool {
     guard phase == .review, let take else { return false }
     stopReview()
@@ -296,7 +276,6 @@ final class VoiceRecorder {
   }
 
   #if DEBUG
-  /// The gallery's bars for a review it draws (nothing was recorded)
   var sampleWaveform: [Int]?
   #endif
 }

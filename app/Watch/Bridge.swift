@@ -2,8 +2,6 @@ import BareKit
 import Foundation
 import os
 
-// The worklet (app/worklet.js, packed into worklet.bundle) on a thread of its own, and its IPC:
-// newline-delimited JSON, requests { id, method, params } answered by id, events { event, data }.
 @MainActor
 final class Bridge {
   struct Failure: LocalizedError {
@@ -30,13 +28,11 @@ final class Bridge {
   func suspend() { worklet.suspend() }
   func resume() { worklet.resume() }
 
-  /// The method's result, decoded.
   func call<T: Decodable>(_ method: String, _ params: [String: Any] = [:], as type: T.Type = T.self) async throws -> T {
     let data = try await request(method, params)
     return try JSONDecoder().decode(T.self, from: data)
   }
 
-  /// For a method whose result says nothing.
   func call(_ method: String, _ params: [String: Any] = [:]) async throws {
     _ = try await request(method, params)
   }

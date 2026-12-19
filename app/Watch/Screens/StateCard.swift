@@ -1,23 +1,19 @@
 import SwiftUI
 
-// Empty and error states, one shape: the capybara over its puddle, a short title, one plain line
-// and, where something can be done, one button. No rooms yet, no network, the gateway not
-// answering, not linked (the app opened from a notification on a watch that left the account), and
-// what the watch keeps not opening or not erasing
 enum StateKind {
   case noRooms
   case noNetwork
   case gatewayUnreachable
   case notLinked
-  case didntStart // no storage: the App Group's container is missing, or the worklet didn't start
-  case didntOpen // what the watch keeps didn't open
-  case notErased // Remove this watch didn't erase it
+  case didntStart
+  case didntOpen
+  case notErased
 }
 
 struct StateCard: View {
   let kind: StateKind
   var action: (() -> Void)? = nil
-  var retry: (() -> Void)? = nil // Try again beside the action
+  var retry: (() -> Void)? = nil
   @Environment(\.theme) private var theme
 
   var body: some View {

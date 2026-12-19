@@ -1,20 +1,4 @@
 #!/usr/bin/env bash
-# Builds the watch app on the engine of a bare-watchos checkout (BARE_WATCHOS, ../bare-watchos by
-# default, built there with its ./build.sh): its BareKit.xcframework, its watchOS prebuilds and its
-# patched bare-foundation. What the worklets load beyond those is built here, the same way.
-#
-#   ./build.sh            engine addons bundle app
-#   ./build.sh <step>...  only the named steps
-#
-# Steps:
-#   engine   bare-watchos's bare-kit-swift linked in vendor/, its bare-foundation over node_modules
-#   addons   watchOS prebuilds of every addon the worklets load: bare-watchos's, or built here
-#   bundle   the addons linked into app/addons, the worklets packed into app/*.bundle
-#   app      the Xcode project, then the app for the watchOS simulator and, unsigned, for watchOS
-#   run      the app in a watchOS simulator, launched with $RUN_ARGS: build/simulator.png and
-#            build/console.log
-#
-# Needs Xcode (watchOS and watchOS Simulator SDKs), node, npm and xcodegen.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,12 +23,11 @@ step_engine() {
   (cd "$ROOT" && npm_quiet install && npm_quiet install --no-save --install-links "$BARE_WATCHOS/vendor/bare-foundation")
 }
 
-# name@version of each addon a worklet loads, as bare-link finds them for this Mac; bare-foundation is
-# the engine's, built for watchOS only
 needed() {
   local out
   out="$(mktemp -d)"
   for w in "${WORKLETS[@]}"; do
+    # bare-foundation is the engine's, built for watchOS only
     (cd "$ROOT" && node_modules/.bin/bare-link --defer bare-foundation --out "$out" "app/$w.js" > /dev/null) ||
       { rm -rf "$out"; return 1; }
   done
@@ -52,7 +35,7 @@ needed() {
   rm -rf "$out"
 }
 
-prebuild() { # the three targets of an addon's source, into <src>/prebuilds
+prebuild() {
   local src="$1" t name arch flags
   for t in "${TARGETS[@]}"; do
     IFS=: read -r name arch flags <<< "$t"
@@ -92,8 +75,7 @@ step_addons() {
       (cd "$src" && npm_quiet install && npm_quiet install --no-save --install-links "$BARE_WATCHOS/vendor/cmake-napi" \
         bare-compat-napi@1.4.1)
       if [ "$name" = rocksdb-native ]; then
-        # RocksDB's CMake gives iOS these, not watchOS, and without them it finds no byte order (bare-make adds
-        # its own flags to CXXFLAGS)
+        # RocksDB's CMake gives iOS these, not watchOS, and without them it finds no byte order
         CXXFLAGS="-DOS_MACOSX -DIOS_CROSS_COMPILE" prebuild "$src"
       else
         prebuild "$src"
@@ -128,7 +110,7 @@ step_bundle() {
   } > "$ROOT/app/addons/addons.yml"
 }
 
-xcode() { # sdk destination settings...
+xcode() {
   local sdk="$1" destination="$2"
   shift 2
   (cd "$ROOT/app" && BARE_KIT_LOCAL=1 xcodebuild -project CapyWatch.xcodeproj -scheme CapyWatch -sdk "$sdk" \
