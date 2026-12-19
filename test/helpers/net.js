@@ -128,7 +128,7 @@ async function until(fn, what, ms = 60000) {
     if (performance.now() - start > ms) throw new Error('timed out: ' + what)
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
-  return performance.now() - start
+  return Math.round(performance.now() - start)
 }
 
 function noop() {}
