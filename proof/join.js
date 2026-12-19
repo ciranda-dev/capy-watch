@@ -27,7 +27,7 @@ const { startNet, device, until } = require('../test/helpers/net')
   const identity = await Identity.from(generateWords())
   const writer = crypto.randomBytes(32)
   const proof = identity.sign(signable.join(b4a.toString(discoveryKey, 'hex'), { writer }))
-  const started = Date.now()
+  const started = performance.now()
   const result = await new Promise((resolve) =>
     pairing.addCandidate({
       invite: bytes,
@@ -35,7 +35,7 @@ const { startNet, device, until } = require('../test/helpers/net')
       onadd: resolve
     })
   )
-  const paired = Date.now() - started
+  const paired = Math.round(performance.now() - started)
   console.log(
     'paired in',
     paired,
@@ -47,7 +47,7 @@ const { startNet, device, until } = require('../test/helpers/net')
   await until(() => room.base.view.get('@capy/writers', { key: writer }), 'the add-writer')
   console.log(
     'Ana added its writer with its signed join',
-    Date.now() - started,
+    Math.round(performance.now() - started),
     'ms after it asked'
   )
   await pairing.close()

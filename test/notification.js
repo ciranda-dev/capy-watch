@@ -2,6 +2,7 @@ const test = require('brittle')
 const fs = require('fs')
 const path = require('path')
 const { EventEmitter } = require('events')
+const { performance } = require('perf_hooks')
 const b4a = require('b4a')
 require('../lib/push') // loaded as the runtime is, before Bare is stubbed below
 
@@ -14,8 +15,8 @@ test('should answer a push even when watch.json can’t be read', async (t) => {
   stubBare(t, storage, ipc)
   require('../app/notification')
   ipc.emit('data', b4a.from('AAAA\n'))
-  const start = Date.now()
-  while (replies.length === 0 && Date.now() - start < 2000) {
+  const start = performance.now()
+  while (replies.length === 0 && performance.now() - start < 2000) {
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   t.alike(replies, ['null\n'], 'no room it can say')

@@ -7,13 +7,14 @@ const fetch = require('bare-fetch')
 const Watch = require('..')
 
 const [storage, relay, blindPeer, members] = Bare.argv.slice(2)
-const T0 = Date.now()
+const clock = () => Number(process.hrtime.bigint() / 1000000n)
+const T0 = clock()
 
 function say(line) {
   const cpu = os.cpuUsage()
   const mem = os.memoryUsage()
   const usage = {
-    t: Date.now() - T0,
+    t: clock() - T0,
     now: Date.now(),
     cpu: Math.round((cpu.user + cpu.system) / 1000)
   }
@@ -68,7 +69,7 @@ const commands = {
 
   async page({ limit = 50 }) {
     const room = [...watch.rooms.values()][0]
-    const started = Date.now()
+    const started = clock()
     const page = await room.page({ limit })
     const locked = page.filter((m) => m.locked).length
     say({
@@ -78,7 +79,7 @@ const commands = {
         .slice(0, 3)
         .map((m) => ({ id: m.id, author: m.author.slice(0, 8), text: m.text })),
       kinds: count(page.map((m) => (m.files ? 'files' : m.kind))),
-      took: Date.now() - started,
+      took: clock() - started,
       blocks: room.blocks,
       traffic: traffic()
     })
@@ -87,14 +88,14 @@ const commands = {
   async photo() {
     const room = [...watch.rooms.values()][0]
     const message = [...room.messages.values()].find((m) => m.files)
-    const started = Date.now()
+    const started = clock()
     const bytes = await room.file(message.id, 0)
     say({
       photo: {
         id: message.id,
         bytes: bytes.byteLength,
         sha: sha(bytes),
-        took: Date.now() - started
+        took: clock() - started
       },
       traffic: traffic()
     })
@@ -114,13 +115,13 @@ const commands = {
 
   async send({ text }) {
     const room = [...watch.rooms.values()][0]
-    const started = Date.now()
+    const started = clock()
     await room.publish()
     const id = await room.send(text)
     const appended = Date.now()
     await room.held()
     say({
-      sent: { id, appended, held: Date.now(), took: Date.now() - started },
+      sent: { id, appended, held: Date.now(), took: clock() - started },
       traffic: traffic()
     })
   },
@@ -133,7 +134,7 @@ const commands = {
     const meta = JSON.parse(
       fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', 'voice-watch.meta.json'))
     )
-    const started = Date.now()
+    const started = clock()
     await room.publish()
     const id = await room.sendVoice(webm, {
       duration: meta.duration,
@@ -148,7 +149,7 @@ const commands = {
         sha: sha(webm),
         appended,
         held: Date.now(),
-        took: Date.now() - started
+        took: clock() - started
       },
       traffic: traffic()
     })
