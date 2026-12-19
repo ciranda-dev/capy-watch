@@ -60,7 +60,7 @@
     "z32": "^1.1.0"
   },
   "devDependencies": {
-    "bare": "^1.40.0",
+    "bare": "^1.40.2",
     "bare-fetch": "^3.5.0",
     "bare-http1": "^4.6.3",
     "bare-link": "^5.0.0",
