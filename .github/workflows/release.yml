@@ -22,7 +22,7 @@ jobs:
       - name: The engine (bare-watchos)
         run: |
           git clone --depth 1 --branch "$BARE_WATCHOS_REF" https://github.com/ciranda-dev/bare-watchos.git "$RUNNER_TEMP/bare-watchos"
-          (cd "$RUNNER_TEMP/bare-watchos" && ./build.sh sources deps barekit)
+          (cd "$RUNNER_TEMP/bare-watchos" && ./build.sh sources deps barekit addons)
       - name: The app
         env:
           CAPY_RELAY_URL: ${{ vars.CAPY_RELAY_URL }}
