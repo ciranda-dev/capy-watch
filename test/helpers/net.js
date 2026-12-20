@@ -50,6 +50,24 @@ async function startNet(root, { delay = 0, port = 0 } = {}) {
   }
 }
 
+// Another gateway on the same network, as an organization's own
+async function startRelay(net) {
+  const dht = dhtOf(net.bootstrap)
+  await dht.ready()
+  const server = new RelayServer((stream) => relayTo(dht, stream))
+  const httpServer = http.createServer((req, res) => server.handle(req, res))
+  await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve))
+  return {
+    relay: 'http://127.0.0.1:' + httpServer.address().port + '/',
+    async close() {
+      server.destroy()
+      httpServer.closeAllConnections?.()
+      httpServer.close()
+      await dht.destroy()
+    }
+  }
+}
+
 // Reachable on loopback from the start (a node that finds out later moves its streams)
 function dhtOf(bootstrap) {
   return new DHT({ bootstrap, host: '127.0.0.1', ephemeral: false, firewalled: false })
@@ -133,4 +151,4 @@ async function until(fn, what, ms = 60000) {
 
 function noop() {}
 
-module.exports = { startNet, device, synced, until }
+module.exports = { startNet, startRelay, device, synced, until }

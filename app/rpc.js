@@ -8,6 +8,7 @@ function serve(stream, open, { push = null } = {}) {
   let ready = null
   let linking = null
   let token = null
+  let registered = new Set()
   const heard = new Set()
 
   const say = (message) => stream.write(JSON.stringify(message) + '\n')
@@ -29,10 +30,21 @@ function serve(stream, open, { push = null } = {}) {
     }
   }
 
+  // each gateway its rooms' topics, and none to one that has no room left
   async function register() {
     if (!token || !push) return
+    const by = new Map([[watch.relay, []]])
+    for (const relay of registered) by.set(relay, [])
     const listened = watch.linked ? topics(watch.state).filter((t) => !watch.room(t.roomId).muted) : []
-    await push(token, listened.map((t) => t.topic))
+    for (const { roomId, topic } of listened) {
+      const relay = watch.relayOf(roomId)
+      if (!by.has(relay)) by.set(relay, [])
+      by.get(relay).push(topic)
+    }
+    const sent = await Promise.allSettled([...by].map(([relay, list]) => push(relay, token, list)))
+    registered = new Set([...by.keys()].filter((relay, i) => by.get(relay).length > 0 || sent[i].status === 'rejected'))
+    const failed = sent.find((result) => result.status === 'rejected')
+    if (failed) throw failed.reason
   }
 
   function roomOf(id) {
@@ -128,6 +140,12 @@ function serve(stream, open, { push = null } = {}) {
 
     reconnect() {
       watch.reconnect()
+      return {}
+    },
+
+    async setGateways(params) {
+      await watch.setGateways(params)
+      register().catch((err) => emit('error', { message: err.message }))
       return {}
     },
 

@@ -6,7 +6,7 @@ const b4a = require('b4a')
 const Watch = require('..')
 const { serve } = require('../app/rpc')
 const { topics } = require('../lib/push')
-const { startNet, device, synced, until } = require('./helpers/net')
+const { startNet, startRelay, device, synced, until } = require('./helpers/net')
 
 const fetch = globalThis.fetch || require('bare-fetch')
 const SLOW = { timeout: 300000 }
@@ -60,7 +60,7 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const storage = path.join(root, 'watch')
   const options = { relay: net.relay, fetch, blindPeers: [net.blindPeer], members: false }
   const pushed = []
-  const push = (token, topics) => pushed.push([token, topics])
+  const push = (relay, token, topics) => pushed.push([relay, token, topics])
   const watch = app(t, () => new Watch(storage, options), { push })
 
   t.alike(await watch.call('state'), { id: 1, result: { linked: false } })
@@ -70,7 +70,7 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
 
   const token = 'ab'.repeat(32)
   t.alike((await watch.call('registerPush', { token })).result, {})
-  t.alike(pushed.pop(), [token, []], 'no topics before the link')
+  t.alike(pushed.pop(), [net.relay, token, []], 'no topics before the link')
 
   await watch.call('startLink')
   t.alike((await watch.call('cancelLink')).result, {})
@@ -92,7 +92,8 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   })
 
   await until(() => pushed.length > 0, 'the topics told')
-  t.alike(pushed.pop(), [token, topics(watch.server.watch.state).map((t) => t.topic)])
+  const [topic] = topics(watch.server.watch.state).map((t) => t.topic)
+  t.alike(pushed.pop(), [net.relay, token, [topic]])
 
   const { result: rooms } = await watch.call('rooms')
   t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1 }])
@@ -135,10 +136,41 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const { result: played } = await watch.call('voice', { room: roomId, message: spoken.id })
   t.is(played.data, voice.webm, 'and its WebM, to play')
 
+  const own = await startRelay(net)
+  t.teardown(() => own.close())
+  const discoveryKey = b4a.toString(watch.server.watch.room(roomId).discoveryKey, 'hex')
+  const gateways = { orgs: [{ gateway: own.relay, blindPeers: [], rooms: [discoveryKey] }] }
+  pushed.length = 0
+  t.alike((await watch.call('setGateways', gateways)).result, {})
+  await until(() => pushed.length === 2, 'each gateway told')
+  t.alike(
+    pushed.splice(0).sort(),
+    [
+      [net.relay, token, []],
+      [own.relay, token, [topic]]
+    ].sort(),
+    'the room’s topic to its organization’s gateway, none left at the build’s'
+  )
+  t.alike((await watch.call('setGateways', { orgs: [] })).result, {})
+  await until(() => pushed.length === 2, 'each gateway told again')
+  t.alike(
+    pushed.splice(0).sort(),
+    [
+      [net.relay, token, [topic]],
+      [own.relay, token, []]
+    ].sort(),
+    'back at the build’s, and the organization’s cleared'
+  )
+  t.is(
+    (await watch.call('setGateways', { orgs: [{ gateway: 'http://example.com/', rooms: [] }] }))
+      .error,
+    'A gateway is an https address'
+  )
+
   t.alike((await watch.call('reconnect')).result, {}, 'nothing to do while its session lives')
   t.alike((await watch.call('erase')).result, {})
   t.alike((await watch.call('state')).result, { linked: false })
-  t.alike(pushed.pop(), [token, []], 'no topics once erased')
+  t.alike(pushed.pop(), [net.relay, token, []], 'no topics once erased')
 })
 
 test('should say a request that isn’t an object is no request', async (t) => {
