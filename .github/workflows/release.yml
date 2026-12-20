@@ -1,0 +1,37 @@
+name: Release
+# On a version tag: the watch app built on a Mac, unsigned, attached to the release with its SHA-256.
+# The gateway and blind peers it names are the repository's variables CAPY_RELAY_URL and CAPY_BLIND_PEERS.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+env:
+  BARE_WATCHOS_REF: v0.1.0
+jobs:
+  watch:
+    runs-on: macos-26
+    name: Watch app
+    timeout-minutes: 240
+    steps:
+      - uses: holepunchto/actions/checkout@v1
+      - uses: holepunchto/actions/setup-node@v1
+      - run: brew install xcodegen
+      - name: The engine (bare-watchos)
+        run: |
+          git clone --depth 1 --branch "$BARE_WATCHOS_REF" https://github.com/ciranda-dev/bare-watchos.git "$RUNNER_TEMP/bare-watchos"
+          (cd "$RUNNER_TEMP/bare-watchos" && ./build.sh sources deps barekit)
+      - name: The app
+        env:
+          CAPY_RELAY_URL: ${{ vars.CAPY_RELAY_URL }}
+          CAPY_BLIND_PEERS: ${{ vars.CAPY_BLIND_PEERS }}
+        run: BARE_WATCHOS="$RUNNER_TEMP/bare-watchos" ./build.sh engine addons bundle release
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "Capy for Apple Watch $GITHUB_REF_NAME, unsigned."
+          gh release upload "$GITHUB_REF_NAME" build/release/* --clobber

@@ -64,6 +64,8 @@ BARE_KIT_LOCAL=1 xcodebuild -project app/CapyWatch.xcodeproj -scheme CapyWatch -
   CAPY_RELAY_URL=https://relay.example.com/v1/relay CAPY_BLIND_PEERS=<key> build
 ```
 
+`CAPY_RELAY_URL=<https address> ./build.sh release` makes unsigned Release builds for watchOS devices and the simulator, zipped with their SHA-256 in `build/release`. A `v*` tag runs it on GitHub (`.github/workflows/release.yml`, with the repository's variables `CAPY_RELAY_URL` and `CAPY_BLIND_PEERS`) and attaches them to the release, for Capy on the iPhone to embed.
+
 To run it in the simulator against people on this Mac, start `node tools/member.js`, then
 `./build.sh run` with `RUN_ARGS='-blindPeers <the key it printed> -autoLink 1 -openRoom 1'` and type the code the watch
 shows into `member.js`: the watch opens the room with Ana's message, photo and voice message. To run it on a watch, add your own `DEVELOPMENT_TEAM` to the settings in `app/project.yml`.

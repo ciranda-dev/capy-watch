@@ -120,8 +120,30 @@ xcode() {
 step_app() {
   log "app"
   (cd "$ROOT/app" && xcodegen generate --quiet)
-  xcode watchsimulator "platform=watchOS Simulator,name=$SIMULATOR"
+  xcode watchsimulator "generic/platform=watchOS Simulator"
   xcode watchos "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO
+}
+
+# Unsigned Release builds for devices and the simulator, zipped with their SHA-256: Capy on the iPhone embeds them
+step_release() {
+  log "release"
+  local version out="$ROOT/build/release" sdk products app zip
+  version="$(node -p "require('$ROOT/package.json').version")"
+  : "${CAPY_RELAY_URL:?the gateway a release names}"
+  rm -rf "$out"
+  mkdir -p "$out"
+  (cd "$ROOT/app" && xcodegen generate --quiet)
+  for sdk in watchos watchsimulator; do
+    products="$ROOT/build/DerivedData/Build/Products/Release-$sdk"
+    xcode "$sdk" "generic/platform=$([ "$sdk" = watchos ] && echo watchOS || echo 'watchOS Simulator')" \
+      -configuration Release CODE_SIGNING_ALLOWED=NO \
+      CAPY_RELAY_URL="$CAPY_RELAY_URL" CAPY_BLIND_PEERS="${CAPY_BLIND_PEERS:-}"
+    app="$products/CapyWatch.app"
+    zip="CapyWatch-$version-$sdk.zip"
+    ditto -c -k --sequesterRsrc --keepParent "$app" "$out/$zip"
+    (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256")
+  done
+  ls -l "$out"
 }
 
 step_run() {
