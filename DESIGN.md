@@ -21,7 +21,6 @@ a room no organization names stays on the build's. The map is kept in `gateways.
 moves is filed on its new gateway's session and the session it left is made again without it, as blind-peering can't
 drop a core, and a gateway with no room left is closed. Each gateway takes the push registrations of its own rooms.
 
-<<<<<<< HEAD
 **The iPhone.** The watch is the companion of Capy on the iPhone (`dev.ciranda.capy`) and runs without it
 (`WKRunsIndependentlyOfCompanionApp`): with no iPhone app it links with the code it shows, as before. Over
 WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret }`, a
@@ -29,8 +28,6 @@ code it chose and already typed into its own link, and the watch, not linked, st
 (`startLink { nameplate, secret }`); and an application context `{ gateways }`, the JSON of the `setGateways` map,
 which the watch applies whenever it changes and again after an erase.
 
-=======
->>>>>>> origin/main
 | piece                | where                              | what                                                                                                       |
 | -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `index.js`           | capy-watch                         | `Watch`: the store, the link, the rooms, which gateway each room goes through, `watch.json`                |
@@ -252,11 +249,7 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
 - **The worklet** (`app/worklet.js`): capy-watch through bare-kit-swift, on a thread of its own, as `bare-watchos` runs
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
-<<<<<<< HEAD
   (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `cancelLink`, `rooms`, `page`, `file`,
-=======
-  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink`, `cancelLink`, `rooms`, `page`, `file`,
->>>>>>> origin/main
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
   `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.
