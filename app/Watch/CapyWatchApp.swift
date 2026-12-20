@@ -39,7 +39,7 @@ struct CapyWatchApp: App {
 }
 
 final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
-  private let log = Logger(subsystem: "dev.ciranda.capywatch", category: "notifications")
+  private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "notifications")
 
   func applicationDidFinishLaunching() {
     #if DEBUG

@@ -131,7 +131,7 @@ step_run() {
   xcrun simctl bootstatus "$udid" -b > /dev/null
   xcrun simctl install "$udid" "$app"
   # shellcheck disable=SC2086
-  xcrun simctl launch --console-pty --terminate-running-process "$udid" dev.ciranda.capywatch ${RUN_ARGS:-} \
+  xcrun simctl launch --console-pty --terminate-running-process "$udid" dev.ciranda.capy.watchkitapp ${RUN_ARGS:-} \
     > "$ROOT/build/console.log" 2>&1 &
   sleep 15
   xcrun simctl io "$udid" screenshot "$ROOT/build/simulator.png"

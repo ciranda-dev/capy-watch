@@ -10,7 +10,7 @@
 ## Why Capy on a watch
 
 - **A device of your own account.** The watch links to your Capy account with a short code you type on the device that keeps your 24 words, and reads your rooms and their messages, photos and voice messages.
-- **No iPhone needed.** It reaches the peer-to-peer network by itself, through a relay over HTTP that never holds its keys: Noise runs end to end and the relay forwards ciphertext.
+- **No iPhone needed.** It reaches the peer-to-peer network by itself, through a relay over HTTP that never holds its keys: Noise runs end to end and the relay forwards ciphertext. With Capy on your iPhone, it links without a code to type and reaches each organization's rooms through that organization's gateway.
 - **Peer to peer like the rest of Capy.** It reads each room from the blind peers that keep it and writes as a light writer that your other devices take in. [`DESIGN.md`](DESIGN.md) says how, what it checks and what it can't.
 
 All of it is JavaScript running in [Bare](https://github.com/holepunchto/bare) with QuickJS-NG on watchOS; Swift is only
