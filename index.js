@@ -173,7 +173,8 @@ class Watch extends ReadyResource {
     result.statuses.forEach((status, i) => {
       if (status !== STATUS.added) return
       const room = welcome.rooms[result.writers[i].room]
-      rooms.push({ ...room, mine: { prekeys: [] } })
+      const head = result.heads[i]?.key ? result.heads[i] : null
+      rooms.push({ ...room, head, mine: { prekeys: [] } })
     })
     const linked = {
       identity: welcome.identity,
