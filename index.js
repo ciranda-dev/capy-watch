@@ -3,20 +3,18 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('hypercore-crypto')
 const Corestore = require('corestore')
-const Hyperswarm = require('hyperswarm')
-const BlindPeering = require('blind-peering')
-const RelayedDHT = require('@ciranda/dht-relay')
-const Stream = require('@ciranda/dht-relay-http')
+const b4a = require('b4a')
 const z32 = require('z32')
 const { STATUS, LINK_FOR } = require('capy-worker/lib/watchlink')
 const { LinkChannel } = require('capy-worker/lib/watchchannel')
 const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
+const { Network, gatewaysOf } = require('./lib/network')
 const state = require('./lib/state')
 
 const ROTATE_CHECK = 60 * 60 * 1000
 const HOLD_WAIT = 20 * 1000
-const RETRY = 5000
+const NO_GATEWAYS = { orgs: [] }
 
 class Watch extends ReadyResource {
   constructor(storage, { relay, fetch, blindPeers = [], members = true }) {
@@ -24,63 +22,106 @@ class Watch extends ReadyResource {
     this.members = members
     this.storage = storage
     this.file = path.join(storage, 'watch.json')
+    this.gatewaysFile = path.join(storage, 'gateways.json')
     this.store = new Corestore(path.join(storage, 'store'))
     this.relay = relay
     this.fetch = fetch
     this.blindPeers = blindPeers
     this.state = null
+    this.gateways = NO_GATEWAYS
     this.rooms = new Map()
     this.linking = null
     this.rotating = null
-    this.retrying = null
     this.saving = Promise.resolve()
-    this._connect()
+    this.placing = Promise.resolve()
+    this.network = this._networkOf(relay, blindPeers)
+    this.networks = new Map([[keyOf(relay, blindPeers), this.network]])
+    this.placed = new Map()
   }
 
-  // the relay ends an idle session (a watch asleep), so a new one is made, its rooms joined and cores filed again
-  _connect() {
-    const relay = new Stream(this.relay, { fetch: this.fetch })
-    this.dht = new RelayedDHT(relay, { custodial: false })
-    this.swarm = new Hyperswarm({ dht: this.dht })
-    this.swarm.on('connection', (socket) => {
-      socket.on('error', noop)
-      this.store.replicate(socket)
-    })
-    this.peering = new BlindPeering(this.dht, this.store, {
-      keys: this.blindPeers,
-      pick: this.blindPeers.length,
-      skipConnectionMetadata: true
-    })
-    relay.on('error', noop).on('close', () => {
-      if (this.closing) return
-      this._disconnect().catch(noop)
-      this.retrying = setTimeout(() => this.reconnect(), RETRY)
-    })
+  // the build's gateway: the link and every room no organization names
+  get dht() {
+    return this.network.dht
   }
 
-  async _disconnect() {
-    await this.peering.close()
-    await this.swarm.destroy()
+  get swarm() {
+    return this.network.swarm
+  }
+
+  get peering() {
+    return this.network.peering
+  }
+
+  _networkOf(relay, blindPeers) {
+    return new Network(this.store, { relay, fetch: this.fetch, blindPeers, members: this.members })
   }
 
   reconnect() {
-    if (this.closing || !this.dht.destroyed) return
-    clearTimeout(this.retrying)
-    this.retrying = null
-    this._connect()
-    for (const room of this.rooms.values()) this._join(room)
+    for (const network of this.networks.values()) network.reconnect()
+  }
+
+  // the gateway of the room's organization, else the build's; a room two organizations name is the first's
+  _gatewayOf(room) {
+    const topic = b4a.toString(room.discoveryKey, 'hex')
+    const org = this.gateways.orgs.find((org) => org.rooms.includes(topic))
+    if (!org) return this.network
+    const blindPeers = org.blindPeers.length > 0 ? org.blindPeers : this.blindPeers
+    const key = keyOf(org.gateway, blindPeers)
+    if (!this.networks.has(key)) this.networks.set(key, this._networkOf(org.gateway, blindPeers))
+    return this.networks.get(key)
   }
 
   _join(room) {
-    room.keepWith(this.peering)
-    // as a client of the room's topic: the relay can't take connections
-    if (this.members) this.swarm.join(room.discoveryKey, { server: false, client: true })
+    const network = this._gatewayOf(room)
+    this.placed.set(room.id, network)
+    network.join(room)
+  }
+
+  relayOf(roomId) {
+    return (this.placed.get(roomId) ?? this.network).relay
+  }
+
+  setGateways(gateways) {
+    const checked = gatewaysOf(gateways)
+    const placing = this.placing.then(async () => {
+      if (this.closing) throw new Error('The watch is closed')
+      await state.write(this.gatewaysFile, checked)
+      this.gateways = checked
+      await this._place()
+    })
+    this.placing = placing.catch(noop)
+    return placing
+  }
+
+  async _place() {
+    const left = new Set()
+    for (const room of this.rooms.values()) {
+      const before = this.placed.get(room.id)
+      const now = this._gatewayOf(room)
+      if (now === before) continue
+      before.rooms.delete(room)
+      left.add(before)
+      this._join(room)
+    }
+    for (const network of this.networks.values()) {
+      if (network !== this.network && network.rooms.size === 0) left.add(network)
+    }
+    for (const network of left) {
+      if (network === this.network || network.rooms.size > 0) {
+        await network.restart()
+        continue
+      }
+      this.networks.delete(keyOf(network.relay, network.blindPeers))
+      await network.close()
+    }
   }
 
   async _open() {
     try {
       await this.store.ready()
       await fs.promises.mkdir(this.storage, { recursive: true })
+      const gateways = await state.read(this.gatewaysFile)
+      if (gateways) this.gateways = gatewaysOf(gateways)
       this.state = await state.read(this.file)
       if (this.state) await this._openRooms()
     } catch (err) {
@@ -151,6 +192,8 @@ class Watch extends ReadyResource {
       // the link ends as failed: nothing of it stays, so it can start again
       for (const room of this.rooms.values()) await room.close()
       this.rooms.clear()
+      this.placed.clear()
+      for (const network of this.networks.values()) network.rooms.clear()
       this.state = null
       await fs.promises.rm(this.file, { force: true })
       throw err
@@ -226,13 +269,17 @@ class Watch extends ReadyResource {
 
   async _close() {
     clearInterval(this.rotating)
-    clearTimeout(this.retrying)
     if (this.linking) await this.linking.close()
     for (const room of this.rooms.values()) await room.close()
     await this.saving // nothing written after an erase
-    await this._disconnect()
+    await this.placing
+    for (const network of this.networks.values()) await network.close()
     await this.store.close()
   }
+}
+
+function keyOf(relay, blindPeers) {
+  return relay + '\n' + blindPeers.join(',')
 }
 
 function noop() {}

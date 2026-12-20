@@ -13,14 +13,23 @@ through URLSession on a watch), always `custodial: false`: the keys stay on the 
 relay ([capy-watch-gateway](https://github.com/ciranda-dev/capy-watch-gateway)) forwards ciphertext. A relayed node can dial and not accept, so everything it does is a dial: to the blind
 peers that keep the rooms, to the words device while linking, and to members online when it is told to look for them.
 
-| piece                | where                              | what                                                                                                        |
-| -------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `index.js`           | capy-watch                         | `Watch`: the store, the relayed DHT, Hyperswarm, the blind peers' client, the link, the rooms, `watch.json` |
-| `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                           |
-| `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written  |
-| `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                         |
-| `lightwriters.js`    | capy-worker main                   | every member's device wakes the watch's writer in its room's Autobase                                       |
-| `@ciranda/dht-relay` | `ciranda-dev/hyperswarm-dht-relay` | what a relayed client needs that dht-relay 0.4.3 lacks (below)                                              |
+**A gateway for each organization.** The build names one gateway (`CapyRelayURL`) and its blind peers; the link and
+every room go through it until the app is given a map, `setGateways { orgs: [{ gateway, blindPeers, rooms }] }`, each
+room named by its discovery key in hex. A room an organization names then goes through that organization's gateway
+(and its blind peers, or the build's when it names none), each gateway on a session of its own (`lib/network.js`), and
+a room no organization names stays on the build's. The map is kept in `gateways.json`; when it changes, a room that
+moves is filed on its new gateway's session and the session it left is made again without it, as blind-peering can't
+drop a core, and a gateway with no room left is closed. Each gateway takes the push registrations of its own rooms.
+
+| piece                | where                              | what                                                                                                       |
+| -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `index.js`           | capy-watch                         | `Watch`: the store, the link, the rooms, which gateway each room goes through, `watch.json`                |
+| `lib/network.js`     | capy-watch                         | one gateway's session: the relayed DHT, Hyperswarm and the blind peers' client, made again when it ends    |
+| `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                          |
+| `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written |
+| `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                        |
+| `lightwriters.js`    | capy-worker main                   | every member's device wakes the watch's writer in its room's Autobase                                      |
+| `@ciranda/dht-relay` | `ciranda-dev/hyperswarm-dht-relay` | what a relayed client needs that dht-relay 0.4.3 lacks (below)                                             |
 
 ## Decisions
 
@@ -234,9 +243,9 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
   (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink`, `cancelLink`, `rooms`, `page`, `file`,
-  `voice`, `send`, `sendVoice`, `registerPush`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
-  `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells the gateway the
-  push topics of the rooms that aren't muted, again after a link and an erase.
+  `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
+  `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
+  push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.
 - **Swift** (`app/Watch`): the app's entry, the screens, the design and the components; `Bridge.swift` starts the
   worklet and passes its lines; `Client.swift` turns its replies and events into `AppModel`'s plain values and
   `AppModel`'s hooks into its methods. Native media: the microphone, Opus through AVAudioConverter in WebM

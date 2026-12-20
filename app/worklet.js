@@ -27,8 +27,8 @@ function keysOf(list) {
   return list.split(',').filter((key) => key.length > 0)
 }
 
-// The gateway that runs the relay also takes the push registrations
-async function push(token, topics) {
+// The gateway that runs a relay also takes the push registrations of its rooms
+async function push(relay, token, topics) {
   const url = new URL('/v1/push/register', relay).href
   const body = b4a.from(JSON.stringify({ token, topics }))
   const headers = { 'content-type': 'application/json' }
