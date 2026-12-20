@@ -18,8 +18,10 @@ step_engine() {
   log "engine"
   test -d "$BARE_WATCHOS/vendor/bare-kit-swift/BareKit.xcframework" ||
     { echo "no BareKit.xcframework in $BARE_WATCHOS: run its ./build.sh first" >&2; exit 1; }
-  test -d "$BARE_WATCHOS/vendor/bare-foundation/prebuilds/watchos-arm64-32" ||
-    { echo "no watchOS prebuilds of bare-foundation in $BARE_WATCHOS: run its ./build.sh addons" >&2; exit 1; }
+  for h in "${HOSTS[@]}"; do
+    test -d "$BARE_WATCHOS/vendor/bare-foundation/prebuilds/$h" ||
+      { echo "no $h prebuild of bare-foundation in $BARE_WATCHOS: run its ./build.sh addons" >&2; exit 1; }
+  done
   mkdir -p "$ROOT/vendor"
   ln -sfn "$BARE_WATCHOS/vendor/bare-kit-swift" "$ROOT/vendor/bare-kit-swift"
   (cd "$ROOT" && npm_quiet install && npm_quiet install --no-save --install-links "$BARE_WATCHOS/vendor/bare-foundation")
