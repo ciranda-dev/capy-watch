@@ -26,11 +26,12 @@ final class Client {
   private var stopped = false // the last worklet stopped: the next one is told the APNs token again
   private var restartedAt: ContinuousClock.Instant?
   private var token: String?
+  private var gateways: String?
   private var polling: Task<Void, Never>?
   private var pushFailed = false {
     didSet { model?.pushFailed = pushFailed }
   }
-  private let log = Logger(subsystem: "dev.ciranda.capywatch", category: "client")
+  private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "client")
 
   private init() {}
 
@@ -90,6 +91,9 @@ final class Client {
       return
     }
     model.startLink = { [weak self] in self?.startLink() }
+    Phone.shared.onLink = { [weak self] code in self?.linkFromPhone(code) }
+    Phone.shared.onGateways = { [weak self] gateways in self?.setGateways(gateways) }
+    Phone.shared.start()
     model.cancelLink = { [weak self] in Task { await self?.cancelLink() } }
     model.send = { [weak self] room, text in self?.send(room, text) }
     model.retry = { [weak self] room, id in self?.retry(room, id) }
@@ -193,11 +197,18 @@ final class Client {
     }
   }
 
-  private func startLink() {
+  private func linkFromPhone(_ code: LinkCode) {
+    guard let model, model.phase != .linked, !linking else { return }
+    model.phase = .linking
+    startLink(code)
+  }
+
+  private func startLink(_ given: LinkCode? = nil) {
     model?.link = .requesting
+    let params: [String: Any] = given.map { ["nameplate": $0.nameplate, "secret": $0.secret] } ?? [:]
     Task {
       do {
-        let shown: Code = try await worklet().call("startLink")
+        let shown: Code = try await worklet().call("startLink", params)
         let code = LinkCode(nameplate: shown.nameplate, secret: shown.secret)
         self.code = code
         expires = Date(timeIntervalSince1970: shown.expires / 1000)
@@ -443,6 +454,22 @@ final class Client {
     model?.messages[room] = list
   }
 
+  // kept by the worklet; sent again once an erase drops it
+  private func setGateways(_ json: String) {
+    gateways = json
+    guard let map = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else {
+      log.error("the iPhone's gateways aren't a JSON object")
+      return
+    }
+    Task {
+      do {
+        try await busy { try await self.worklet().call("setGateways", map) }
+      } catch {
+        log.error("setGateways: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+
   private func erase() {
     rooms = []
     limits = [:]
@@ -451,6 +478,7 @@ final class Client {
     Task {
       do {
         try await busy { try await self.worklet().call("erase") }
+        if let gateways { setGateways(gateways) }
       } catch {
         log.error("erase: \(error.localizedDescription, privacy: .public)")
         model?.phase = .broken(.notErased)

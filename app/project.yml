@@ -41,7 +41,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capywatch
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp
         PRODUCT_NAME: CapyWatch
         SWIFT_VERSION: "6.0"
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -49,7 +49,9 @@ targets:
         INFOPLIST_FILE: Watch/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Capy
         INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKWatchOnly: YES
+        # the companion of Capy on the iPhone, which can link it and name its gateways; it runs without it too
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.ciranda.capy
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
         # translated in Watch/InfoPlist.xcstrings: change both
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Capy records a voice message only while you tap to record, and sends it only when you tap Send."
         CODE_SIGN_ENTITLEMENTS: Watch/CapyWatch.entitlements
@@ -71,7 +73,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capywatch.notification
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp.notification
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Capy Notifications
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements

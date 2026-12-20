@@ -72,6 +72,8 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   t.alike((await watch.call('registerPush', { token })).result, {})
   t.alike(pushed.pop(), [net.relay, token, []], 'no topics before the link')
 
+  const odd = await watch.call('startLink', { nameplate: '12', secret: 'QK7M3X' })
+  t.is(odd.error, 'Type the four digits your watch shows', 'a code from the iPhone that isn’t one')
   await watch.call('startLink')
   t.alike((await watch.call('cancelLink')).result, {})
   await until(() => watch.events.some((e) => e.data?.state === 'cancelled'), 'cancelled')

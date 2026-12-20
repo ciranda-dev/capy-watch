@@ -13,7 +13,7 @@ final class Bridge {
   private var next = 0
   private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
   private var ended = false
-  private let log = Logger(subsystem: "dev.ciranda.capywatch", category: "bridge")
+  private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "bridge")
   var onEvent: (_ name: String, _ data: Data) -> Void = { _, _ in }
   var onEnd: () -> Void = {}
 

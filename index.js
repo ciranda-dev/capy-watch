@@ -5,7 +5,7 @@ const crypto = require('hypercore-crypto')
 const Corestore = require('corestore')
 const b4a = require('b4a')
 const z32 = require('z32')
-const { STATUS, LINK_FOR } = require('capy-worker/lib/watchlink')
+const { STATUS, LINK_FOR, codeOf } = require('capy-worker/lib/watchlink')
 const { LinkChannel } = require('capy-worker/lib/watchchannel')
 const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
@@ -134,8 +134,9 @@ class Watch extends ReadyResource {
     return this.state !== null
   }
 
-  startLink({ onstate } = {}) {
-    const code = newCode()
+  // the iPhone it is the companion of can choose the code and type it itself
+  startLink({ onstate, code: given = null } = {}) {
+    const code = given ? phoneCode(given) : newCode()
     const device = crypto.keyPair()
     const account = crypto.randomBytes(32) // its key in the account's list, which it never writes
     const writerFor = (room) => writerKey(this.store, device, room)
@@ -276,6 +277,11 @@ class Watch extends ReadyResource {
     for (const network of this.networks.values()) await network.close()
     await this.store.close()
   }
+}
+
+function phoneCode(code) {
+  const { nameplate, secret } = codeOf(code)
+  return { nameplate, secret: secret.toUpperCase() }
 }
 
 function keyOf(relay, blindPeers) {

@@ -273,6 +273,39 @@ test('should keep what changes after the link, and its own messages', SLOW, asyn
   t.ok(texts.includes('Ana 1'), 'not deleted by someone else')
 })
 
+test('should link with a code the iPhone chose and sent it', SLOW, async (t) => {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const bruno = await device(net, 'bruno')
+  t.teardown(() => bruno.close())
+  await bruno.session.create({ name: 'Bruno', look: 3 })
+  await bruno.account.addRoom('Design', { at: Date.now() })
+  const watch = new Watch(path.join(root, 'watch'), {
+    relay: net.relay,
+    fetch,
+    blindPeers: [net.blindPeer]
+  })
+  t.teardown(() => watch.close())
+  await watch.ready()
+  t.exception(() => watch.startLink({ code: { nameplate: '12', secret: 'QK7M3X' } }), /four digits/)
+  t.exception(() => watch.startLink({ code: { nameplate: '4821', secret: 'Q' } }), /six letters/)
+
+  const chosen = { nameplate: '4821', secret: 'qk7m3x' }
+  bruno.session.on('watch-link', (view) => {
+    if (view.state === 'asking') bruno.account.answerWatchLink(true)
+  })
+  bruno.account.createWatchLink(chosen)
+  const { code, done } = watch.startLink({ code: chosen })
+  t.alike(
+    code,
+    { nameplate: '4821', secret: 'QK7M3X' },
+    'the iPhone’s code, as the watch shows one'
+  )
+  t.alike((await done).statuses, [0])
+  t.ok(watch.linked)
+})
+
 test('should end the link when the other device declines it', SLOW, async (t) => {
   const root = await t.tmp()
   const net = await startNet(root)
