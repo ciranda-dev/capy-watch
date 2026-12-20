@@ -65,6 +65,11 @@ test(
     t.alike(states, ['dialed', 'matched', 'asked', 'welcome', 'adding'], 'each step of the link')
     t.ok(/^Watch · [a-z0-9]{6}$/.test(label), 'how the account lists it')
     const writer = [...watch.rooms.values()][0].writer.key
+    t.alike(
+      [...watch.rooms.values()][0].data.head.key,
+      bruno.account._room(brunoRoom).base.local.key,
+      'its first block links the block of Bruno’s that added its writer'
+    )
     for (const [person, id] of [
       [ana, roomId],
       [bruno, brunoRoom]
@@ -225,11 +230,10 @@ test('should keep what changes after the link, and its own messages', SLOW, asyn
   const [{ invite }] = await ana.account.getRooms()
   const carlaRoom = await carla.account.joinRoom(invite)
   await until(() => room.writers.size === before + 1, 'the watch follows her writer')
-  await until(async () => {
-    const { base } = carla.account._room(carlaRoom)
-    await base.update() // a view read just after the join, alone, doesn't see it under Bare
-    return base.view.get('@capy/prekeys', { writer })
-  }, 'Carla takes its prekey')
+  await until(
+    () => carla.account._room(carlaRoom).base.view.get('@capy/prekeys', { writer }),
+    'Carla takes its prekey'
+  )
   const heard = new Promise((resolve) => room.once('message', resolve))
   await carla.account.addMessage(carlaRoom, 'Carla here', { at: Date.now() })
   t.is((await heard).text, 'Carla here', 'what she writes, heard and opened')
@@ -370,7 +374,7 @@ test('should keep nothing of a link whose rooms fail to open', async (t) => {
     since: Date.now(),
     rooms: [room('design', []), room('broken', null)]
   }
-  const result = { statuses: [0, 0], writers: [{ room: 0 }, { room: 1 }], welcome }
+  const result = { statuses: [0, 0], heads: [], writers: [{ room: 0 }, { room: 1 }], welcome }
   const linking = { device: crypto.keyPair(), account: crypto.randomBytes(32) }
   await t.exception.all(watch._linked(result, linking))
   t.absent(watch.linked, 'not linked, as the link said')

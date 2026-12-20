@@ -104,8 +104,9 @@ ready, still coming or refused by everyone. Its WebM is its pieces in order from
 `mediaKeyOf(secret)`, only on a tap; heard live, its end says the message again, now whole.
 
 **Writing as a light writer.** Its writer per room: a v1 single-signer core of a key pair derived from the watch's
-device key and the room's key, hypercore's default encryption with the room's encryption key; blocks with no causal
-heads (`Autobase.encodeValue`). A `set-prekey` a day; each message's secret wrapped to every other device's newest
+device key and the room's key, hypercore's default encryption with the room's encryption key; blocks through `Autobase.encodeValue`, the first
+with one causal head, the block that added its writer (the link's `added` gives it, kept as the room's `head`), so no
+member orders that block before its writer and skips it, and the rest with none. A `set-prekey` a day; each message's secret wrapped to every other device's newest
 prekey (the welcome's, then the newer ones it reads, kept in `watch.json`), and to its own, so it reads its own
 messages again after a restart, in a keys core of its own; a send no other device could read fails instead; a voice message as the desktop
 writes one (a Hyperblobs core sealed with `mediaKeyOf(secret)`, 32 KiB pieces, the message, the pieces' records, the

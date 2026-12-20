@@ -7,6 +7,8 @@ const b4a = require('b4a')
 const crypto = require('hypercore-crypto')
 const IdEnc = require('hypercore-id-encoding')
 const Corestore = require('corestore')
+const c = require('compact-encoding')
+const { OplogMessage } = require('autobase/lib/messages')
 const { Room } = require('../lib/room')
 const state = require('../lib/state')
 
@@ -68,6 +70,26 @@ test('should file a voice message sent with the blind peers again after a restar
   again.keepWith({ addCoreBackground: (core) => filed.push(IdEnc.encode(core.key)) })
   t.ok(filed.includes(media), 'its core, until a blind peer holds it')
 })
+
+test('should link its first block in a room to the one that added its writer, and no other', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const device = crypto.keyPair()
+  const head = { key: crypto.randomBytes(32), length: 4 }
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, { ...dataOf(), head }, signer, resolved)
+  await room.open()
+  t.teardown(() => room.close())
+  t.ok(await room.publish())
+  t.ok(await room.publish(Date.now() + 2 * 24 * 60 * 60 * 1000))
+  t.alike(await headsAt(room, 0), [head])
+  t.alike(await headsAt(room, 1), [])
+})
+
+async function headsAt(room, index) {
+  const block = await room.writer.get(index)
+  return c.decode(OplogMessage, block).node.heads
+}
 
 function dataOf() {
   return {
