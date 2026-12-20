@@ -21,7 +21,7 @@ media (the microphone, Opus, WebP).
 
 | System              | Version | Status |
 | ------------------- | ------- | ------ |
-| watchOS 10 or later | 0.1.0   | Beta   |
+| watchOS 10 or later | 0.2.0   | Beta   |
 
 ## Install
 
