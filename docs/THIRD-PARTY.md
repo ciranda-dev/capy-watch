@@ -34,6 +34,12 @@ Through rocksdb-native, which Corestore stores in. Built for watchOS with one pa
 [`patches/rocksdb-watchos-stack-trace.patch`](../patches/rocksdb-watchos-stack-trace.patch): RocksDB's stack traces
 fork a debugger, which watchOS forbids, so on a watch they are left out as on Windows. It goes when RocksDB knows watchOS.
 
+## HdrHistogram_c 0.12.0 (CC0 1.0 or BSD 2-Clause License) and zlib 1.3.1 (zlib License)
+
+Inside bare-performance (Holepunch, Apache License 2.0), the addon behind `perf_hooks`, which capy-worker measures
+durations with: its CMake fetches both from source and links them statically. HdrHistogram_c is in the public domain
+(CC0 1.0), with the BSD 2-Clause License as an alternative; the watch takes it under CC0.
+
 ## libwebp 1.6.0 (Google, BSD 3-Clause License, with the WebM Project's patent grant)
 
 - **What for**: every Capy photo preview and profile photo is a WebP (capy-worker `workers/previews.js`,
