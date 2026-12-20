@@ -65,6 +65,11 @@ test(
     t.alike(states, ['dialed', 'matched', 'asked', 'welcome', 'adding'], 'each step of the link')
     t.ok(/^Watch · [a-z0-9]{6}$/.test(label), 'how the account lists it')
     const writer = [...watch.rooms.values()][0].writer.key
+    t.alike(
+      [...watch.rooms.values()][0].data.head.key,
+      bruno.account._room(brunoRoom).base.local.key,
+      'its first block links the block of Bruno’s that added its writer'
+    )
     for (const [person, id] of [
       [ana, roomId],
       [bruno, brunoRoom]
@@ -225,11 +230,10 @@ test('should keep what changes after the link, and its own messages', SLOW, asyn
   const [{ invite }] = await ana.account.getRooms()
   const carlaRoom = await carla.account.joinRoom(invite)
   await until(() => room.writers.size === before + 1, 'the watch follows her writer')
-  await until(async () => {
-    const { base } = carla.account._room(carlaRoom)
-    await base.update() // a view read just after the join, alone, doesn't see it under Bare
-    return base.view.get('@capy/prekeys', { writer })
-  }, 'Carla takes its prekey')
+  await until(
+    () => carla.account._room(carlaRoom).base.view.get('@capy/prekeys', { writer }),
+    'Carla takes its prekey'
+  )
   const heard = new Promise((resolve) => room.once('message', resolve))
   await carla.account.addMessage(carlaRoom, 'Carla here', { at: Date.now() })
   t.is((await heard).text, 'Carla here', 'what she writes, heard and opened')
@@ -271,6 +275,39 @@ test('should keep what changes after the link, and its own messages', SLOW, asyn
   t.is(page.find((m) => m.id === id)?.locked, false)
   t.absent(texts.includes('Ana 0'), 'deleted by its author')
   t.ok(texts.includes('Ana 1'), 'not deleted by someone else')
+})
+
+test('should link with a code the iPhone chose and sent it', SLOW, async (t) => {
+  const root = await t.tmp()
+  const net = await startNet(root)
+  t.teardown(() => net.close(), { order: Infinity })
+  const bruno = await device(net, 'bruno')
+  t.teardown(() => bruno.close())
+  await bruno.session.create({ name: 'Bruno', look: 3 })
+  await bruno.account.addRoom('Design', { at: Date.now() })
+  const watch = new Watch(path.join(root, 'watch'), {
+    relay: net.relay,
+    fetch,
+    blindPeers: [net.blindPeer]
+  })
+  t.teardown(() => watch.close())
+  await watch.ready()
+  t.exception(() => watch.startLink({ code: { nameplate: '12', secret: 'QK7M3X' } }), /four digits/)
+  t.exception(() => watch.startLink({ code: { nameplate: '4821', secret: 'Q' } }), /six letters/)
+
+  const chosen = { nameplate: '4821', secret: 'qk7m3x' }
+  bruno.session.on('watch-link', (view) => {
+    if (view.state === 'asking') bruno.account.answerWatchLink(true)
+  })
+  bruno.account.createWatchLink(chosen)
+  const { code, done } = watch.startLink({ code: chosen })
+  t.alike(
+    code,
+    { nameplate: '4821', secret: 'QK7M3X' },
+    'the iPhone’s code, as the watch shows one'
+  )
+  t.alike((await done).statuses, [0])
+  t.ok(watch.linked)
 })
 
 test('should end the link when the other device declines it', SLOW, async (t) => {
@@ -337,7 +374,7 @@ test('should keep nothing of a link whose rooms fail to open', async (t) => {
     since: Date.now(),
     rooms: [room('design', []), room('broken', null)]
   }
-  const result = { statuses: [0, 0], writers: [{ room: 0 }, { room: 1 }], welcome }
+  const result = { statuses: [0, 0], heads: [], writers: [{ room: 0 }, { room: 1 }], welcome }
   const linking = { device: crypto.keyPair(), account: crypto.randomBytes(32) }
   await t.exception.all(watch._linked(result, linking))
   t.absent(watch.linked, 'not linked, as the link said')

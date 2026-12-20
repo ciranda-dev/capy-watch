@@ -4,7 +4,7 @@ import os
 // the App Group's container, nil without it: never the app's own folder, which the extension wouldn't see
 // readable after first unlock (pushes open on a locked watch), never backed up (it holds the keys)
 enum Storage {
-  private static let log = Logger(subsystem: "dev.ciranda.capywatch", category: "storage")
+  private static let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "storage")
 
   static var folder: URL? {
     let group = Bundle.main.object(forInfoDictionaryKey: "CapyAppGroup") as? String ?? ""

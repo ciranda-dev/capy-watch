@@ -72,14 +72,15 @@ function serve(stream, open, { push = null } = {}) {
       return { linked: watch.linked }
     },
 
-    startLink() {
+    startLink({ nameplate, secret }) {
       if (watch.linked) throw new Error('Already linked')
+      const code = nameplate === undefined ? null : { nameplate, secret }
       if (linking) cancel(linking)
       const onstate = (state, data) => {
         if (state === 'asked') data = { name: data.name, code: data.code }
         emit('link', { state, data })
       }
-      const run = watch.startLink({ onstate })
+      const run = watch.startLink({ onstate, code })
       linking = run
       run.done.then(
         (result) => {

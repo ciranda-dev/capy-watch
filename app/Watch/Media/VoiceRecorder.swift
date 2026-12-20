@@ -32,7 +32,7 @@ final class VoiceRecorder {
   private var recording: VoiceTake?
   private var engine: AVAudioEngine?
   private var feeder: Task<Void, Never>?
-  private let queue = DispatchQueue(label: "dev.ciranda.capywatch.voice")
+  private let queue = DispatchQueue(label: "dev.ciranda.capy.watchkitapp.voice")
   private var observers: [NSObjectProtocol] = []
   private var warned = false
   private var reviewPlayer: AVAudioPlayer?

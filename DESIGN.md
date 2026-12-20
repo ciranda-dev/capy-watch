@@ -21,6 +21,13 @@ a room no organization names stays on the build's. The map is kept in `gateways.
 moves is filed on its new gateway's session and the session it left is made again without it, as blind-peering can't
 drop a core, and a gateway with no room left is closed. Each gateway takes the push registrations of its own rooms.
 
+**The iPhone.** The watch is the companion of Capy on the iPhone (`dev.ciranda.capy`) and runs without it
+(`WKRunsIndependentlyOfCompanionApp`): with no iPhone app it links with the code it shows, as before. Over
+WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret }`, a
+code it chose and already typed into its own link, and the watch, not linked, starts its link with it
+(`startLink { nameplate, secret }`); and an application context `{ gateways }`, the JSON of the `setGateways` map,
+which the watch applies whenever it changes and again after an erase.
+
 | piece                | where                              | what                                                                                                       |
 | -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `index.js`           | capy-watch                         | `Watch`: the store, the link, the rooms, which gateway each room goes through, `watch.json`                |
@@ -97,8 +104,9 @@ ready, still coming or refused by everyone. Its WebM is its pieces in order from
 `mediaKeyOf(secret)`, only on a tap; heard live, its end says the message again, now whole.
 
 **Writing as a light writer.** Its writer per room: a v1 single-signer core of a key pair derived from the watch's
-device key and the room's key, hypercore's default encryption with the room's encryption key; blocks with no causal
-heads (`Autobase.encodeValue`). A `set-prekey` a day; each message's secret wrapped to every other device's newest
+device key and the room's key, hypercore's default encryption with the room's encryption key; blocks through `Autobase.encodeValue`, the first
+with one causal head, the block that added its writer (the link's `added` gives it, kept as the room's `head`), so no
+member orders that block before its writer and skips it, and the rest with none. A `set-prekey` a day; each message's secret wrapped to every other device's newest
 prekey (the welcome's, then the newer ones it reads, kept in `watch.json`), and to its own, so it reads its own
 messages again after a restart, in a keys core of its own; a send no other device could read fails instead; a voice message as the desktop
 writes one (a Hyperblobs core sealed with `mediaKeyOf(secret)`, 32 KiB pieces, the message, the pieces' records, the
@@ -242,7 +250,7 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
 - **The worklet** (`app/worklet.js`): capy-watch through bare-kit-swift, on a thread of its own, as `bare-watchos` runs
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
-  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink`, `cancelLink`, `rooms`, `page`, `file`,
+  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `cancelLink`, `rooms`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
   `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.

@@ -5,7 +5,7 @@ import os
 
 // nothing of a push or a text is logged
 final class NotificationService: UNNotificationServiceExtension {
-  private let log = Logger(subsystem: "dev.ciranda.capywatch.notification", category: "push")
+  private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp.notification", category: "push")
   private var worklet: Worklet?
   private var content: UNMutableNotificationContent?
   private var handler: ((UNNotificationContent) -> Void)?
