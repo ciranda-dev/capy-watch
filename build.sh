@@ -128,10 +128,11 @@ step_app() {
   xcode watchos "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO
 }
 
-# Unsigned Release builds for devices and the simulator, zipped with their SHA-256: Capy on the iPhone embeds them
+# Release builds for devices and the simulator, zipped with their SHA-256: Capy on the iPhone embeds them
+# Signed ad hoc with their entitlements, which Capy's export keeps when it signs them again
 step_release() {
   log "release"
-  local version out="$ROOT/build/release" sdk products app zip
+  local version out="$ROOT/build/release" sdk products platform signing app zip
   version="$(node -p "require('$ROOT/package.json').version")"
   : "${CAPY_RELAY_URL:?the gateway a release names}"
   rm -rf "$out"
@@ -139,10 +140,16 @@ step_release() {
   (cd "$ROOT/app" && xcodegen generate --quiet)
   for sdk in watchos watchsimulator; do
     products="$ROOT/build/DerivedData/Build/Products/Release-$sdk"
-    xcode "$sdk" "generic/platform=$([ "$sdk" = watchos ] && echo watchOS || echo 'watchOS Simulator')" \
-      -configuration Release CODE_SIGNING_ALLOWED=NO \
+    if [ "$sdk" = watchos ]; then platform=watchOS signing=NO; else platform="watchOS Simulator" signing=YES; fi
+    xcode "$sdk" "generic/platform=$platform" -configuration Release CODE_SIGNING_ALLOWED="$signing" \
       CAPY_RELAY_URL="$CAPY_RELAY_URL" CAPY_BLIND_PEERS="${CAPY_BLIND_PEERS:-}"
     app="$products/CapyWatch.app"
+    # Xcode signs ad hoc only for the simulator, where it puts the entitlements in the binary
+    if [ "$sdk" = watchos ]; then
+      codesign --force --sign - --entitlements "$ROOT/app/NotificationService/NotificationService.entitlements" \
+        "$app/PlugIns/NotificationService.appex"
+      codesign --force --sign - --entitlements "$ROOT/app/Watch/CapyWatch.entitlements" "$app"
+    fi
     zip="CapyWatch-$version-$sdk.zip"
     ditto -c -k --sequesterRsrc --keepParent "$app" "$out/$zip"
     (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256")

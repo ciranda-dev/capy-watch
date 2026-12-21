@@ -1,5 +1,5 @@
 name: Release
-# On a version tag: the watch app built on a Mac, unsigned, attached to the release with its SHA-256.
+# On a version tag: the watch app built on a Mac, signed ad hoc, attached to the release with its SHA-256.
 # The gateway and blind peers it names are the repository's variables CAPY_RELAY_URL and CAPY_BLIND_PEERS.
 on:
   push:
@@ -33,5 +33,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "Capy for Apple Watch $GITHUB_REF_NAME, unsigned."
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "Capy for Apple Watch $GITHUB_REF_NAME, signed ad hoc."
           gh release upload "$GITHUB_REF_NAME" build/release/* --clobber
