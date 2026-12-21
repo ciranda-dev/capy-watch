@@ -128,7 +128,8 @@ step_app() {
   xcode watchos "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO
 }
 
-# Unsigned Release builds for devices and the simulator, zipped with their SHA-256: Capy on the iPhone embeds them
+# Release builds for devices and the simulator, zipped with their SHA-256: Capy on the iPhone embeds them
+# Signed ad hoc with their entitlements, which Capy's export keeps when it signs them again
 step_release() {
   log "release"
   local version out="$ROOT/build/release" sdk products app zip
@@ -143,6 +144,9 @@ step_release() {
       -configuration Release CODE_SIGNING_ALLOWED=NO \
       CAPY_RELAY_URL="$CAPY_RELAY_URL" CAPY_BLIND_PEERS="${CAPY_BLIND_PEERS:-}"
     app="$products/CapyWatch.app"
+    codesign --force --sign - --entitlements "$ROOT/app/NotificationService/NotificationService.entitlements" \
+      "$app/PlugIns/NotificationService.appex"
+    codesign --force --sign - --entitlements "$ROOT/app/Watch/CapyWatch.entitlements" "$app"
     zip="CapyWatch-$version-$sdk.zip"
     ditto -c -k --sequesterRsrc --keepParent "$app" "$out/$zip"
     (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256")

@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "capy-watch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Capy on an Apple Watch: a light device of the account, in Bare, through a non-custodial dht-relay",
   "main": "index.js",
   "imports": {
