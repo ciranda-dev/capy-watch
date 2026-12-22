@@ -75,10 +75,8 @@ struct RoomScreen: View {
               }
               .padding(.top, 4)
               .padding(.horizontal, 2)
-              let status = (m.author.statusEnds ?? .distantFuture) > Date() ? m.author.status : nil
-              let meeting = (m.author.meetingEnds ?? .distantPast) > Date()
-              if let line = status ?? (meeting ? "📅 " + String(localized: "In a meeting") : nil) {
-                Text(verbatim: line)
+              if let status = m.author.status, (m.author.statusEnds ?? .distantFuture) > Date() {
+                Text(verbatim: status)
                   .font(Type.meta)
                   .foregroundStyle(p.text3)
                   .lineLimit(1)

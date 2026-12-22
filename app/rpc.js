@@ -61,7 +61,6 @@ function serve(stream, open, { push = null } = {}) {
       at: m.at,
       status: status?.text ?? null,
       clears: status?.clears ?? null,
-      meeting: status?.meeting ?? null,
       kind: m.kind,
       locked: m.locked,
       text: m.text,

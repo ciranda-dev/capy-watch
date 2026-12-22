@@ -400,7 +400,7 @@ final class Client {
       let rows = read.people.map {
         ContactRow(
           id: $0.key, name: $0.name.isEmpty ? String(localized: "Someone") : $0.name, look: Self.look($0.key),
-          status: $0.status ?? ($0.meeting == nil ? nil : "📅 " + String(localized: "In a meeting")), room: $0.room)
+          status: $0.status, room: $0.room)
       }
       model.contacts = .people(
         rows.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, requests: read.requests,
@@ -716,7 +716,7 @@ final class Client {
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
   private struct Org: Decodable { let id, name: String; let host: String? }
   private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org?; let photo, standing: String? }
-  private struct Contact: Decodable { let key, name: String; let status, room: String?; let meeting: Double? }
+  private struct Contact: Decodable { let key, name: String; let status, room: String? }
   private struct Contacts: Decodable { let people: [Contact]; let requests: Int; let reached: Bool }
   private struct Joined: Decodable { let joined: [String]; let ended: String }
   private struct Sent: Decodable { let id: String; let held: Bool }

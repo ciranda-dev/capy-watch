@@ -302,7 +302,6 @@ class Watch extends ReadyResource {
         key,
         name: person.nickname || person.name || known || contacts.askedAs(key),
         status: newest?.statusOf(key)?.text ?? null,
-        meeting: newest?.statusOf(key)?.meeting ?? null,
         room: directs.get(key) ?? null
       })
     }

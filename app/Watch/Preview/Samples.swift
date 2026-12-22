@@ -7,7 +7,7 @@ enum Samples {
   static func ago(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(-seconds) }
 
   static let ana = Person(name: "Ana", tag: "#i1hp", look: 1, status: "🍜 Lunch")
-  static let bruno = Person(name: "Bruno", tag: "#7f2q", look: 3, meetingEnds: .distantFuture)
+  static let bruno = Person(name: "Bruno", tag: "#7f2q", look: 3)
   static let me = Person(name: "You", tag: "#k9ma", look: 0)
 
   static let code = LinkCode(nameplate: "4821", secret: "QK7M3X")
@@ -15,7 +15,7 @@ enum Samples {
   static let contacts: [ContactRow] = [
     ContactRow(id: "a", name: "Ana", look: 1, status: "🍜 Lunch", room: "ana"),
     ContactRow(id: "b", name: "Bruno", look: 3, room: "bruno"),
-    ContactRow(id: "c", name: "Carla Mendes", look: 2, status: "📅 In a meeting"),
+    ContactRow(id: "c", name: "Carla Mendes", look: 2, status: "🎧 Focusing"),
     ContactRow(id: "d", name: "Davi", look: 4, room: "davi"),
     ContactRow(id: "e", name: "Eva", look: 0),
     ContactRow(id: "l", name: "Lu", look: 2, status: "🏖️ Away", room: "lu"),

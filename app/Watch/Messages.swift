@@ -7,7 +7,6 @@ extension Client {
     let at: Double
     let name, text, status: String?
     let clears: Double?
-    let meeting: Double?
     let mine, locked: Bool
     let files: [Attachment]?
     let voice: Voice?
@@ -72,7 +71,7 @@ extension Client {
   func row(_ m: Message) -> MessageRow {
     let author = Person(
       name: m.name ?? String(localized: "Someone"), tag: "#" + m.tag, look: Self.look(m.author), status: m.status,
-      statusEnds: m.clears.map { Date(timeIntervalSince1970: $0 / 1000) }, meetingEnds: m.meeting.map { Date(timeIntervalSince1970: $0 / 1000) })
+      statusEnds: m.clears.map { Date(timeIntervalSince1970: $0 / 1000) })
     var row = MessageRow(id: m.id, author: author, mine: m.mine, at: Date(timeIntervalSince1970: m.at / 1000), body: .locked)
     if let line = m.line {
       switch line.kind {

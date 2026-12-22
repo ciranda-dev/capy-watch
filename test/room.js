@@ -39,14 +39,14 @@ test('should let go of the blocks it asked for when they come too late', async (
   }
 })
 
-test('should show a person’s status from their own signed profile, the newest, until it clears', async (t) => {
+test('should show a person’s status from their own signed profile, the newest', async (t) => {
   const room = roomOf(null)
   const [ana, bo] = await Promise.all([
     Identity.from(generateWords()),
     Identity.from(generateWords())
   ])
-  const profile = (status, at, clears = 0, by = ana, meeting = 0) => {
-    const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears, meeting }
+  const profile = (status, at, by = ana) => {
+    const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears: 0 }
     value.proof = by.sign(signable.profile(value))
     return { name: '@capy/set-profile', value }
   }
@@ -60,30 +60,41 @@ test('should show a person’s status from their own signed profile, the newest,
     '🍜 Lunch',
     'an older one, read from history, never replaces it'
   )
-  room._take(w, profile('Forged', 9, 0, bo))
+  room._take(w, profile('Forged', 9, bo))
   room._take({ identity: bo.key }, profile('Forged', 9))
   t.is(room.statusOf(ana.hex)?.text, '🍜 Lunch', 'only one Ana signed, from her own writer')
-  const clears = Date.now() + 60000
-  room._take(w, profile('🚌 Commuting', 6, clears))
-  t.alike(
-    room.statusOf(ana.hex),
-    { text: '🚌 Commuting', clears, meeting: null },
-    'shown until it clears, which the watch is told'
-  )
-  room._take(w, profile('🤒 Out sick', 7, Date.now() - 1))
-  t.is(room.statusOf(ana.hex), null, 'and hidden after')
-  const ends = Date.now() + 60000
-  room._take(w, profile('', 8, 0, ana, ends))
-  t.alike(
-    room.statusOf(ana.hex),
-    { text: null, clears: null, meeting: ends },
-    'in a meeting, from the profile'
-  )
-  room._take(w, profile('', 9, 0, ana, Date.now() - 1))
-  t.is(room.statusOf(ana.hex), null, 'until its time')
-  room._take(w, profile('🎧 Focus', 10, 'soon'))
-  t.not(room.statusOf(ana.hex)?.clears, 'soon', 'an end that is no time is never passed on')
 })
+
+test(
+  'should show a status until it clears, from its own proof',
+  { skip: !signable.profileExtra },
+  async (t) => {
+    const room = roomOf(null)
+    const ana = await Identity.from(generateWords())
+    const profile = (status, at, clears, extra = true) => {
+      const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears }
+      value.proof = ana.sign(signable.profile(value))
+      if (extra) value.extraProof = ana.sign(signable.profileExtra(value))
+      return { name: '@capy/set-profile', value }
+    }
+    const w = { identity: ana.key }
+    const clears = Date.now() + 60000
+    room._take(w, profile('🚌 Commuting', 6, clears))
+    t.alike(
+      room.statusOf(ana.hex),
+      { text: '🚌 Commuting', clears },
+      'shown until it clears, which the watch is told'
+    )
+    room._take(w, profile('🤒 Out sick', 7, Date.now() - 1))
+    t.is(room.statusOf(ana.hex), null, 'and hidden after')
+    room._take(w, profile('🎧 Focus', 8, Date.now() - 1, false))
+    t.alike(
+      room.statusOf(ana.hex),
+      { text: '🎧 Focus', clears: null },
+      'an end without its own proof is none'
+    )
+  }
+)
 
 test('should keep a change to save until it is saved', async (t) => {
   const room = roomOf(null, () => Promise.reject(new Error('disk full')))

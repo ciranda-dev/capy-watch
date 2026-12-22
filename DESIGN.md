@@ -137,7 +137,7 @@ takes, contacts and offers signed by the account's identity and the newest of ea
 ones are listed, by their nickname, else the name kept with them, else the one a room of the watch shows, else the
 one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new`, from someone not blocked, are counted)
 and `@capy/add-room` from any of its writers (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
-member is them; a status is their newest profile's in the rooms the watch reads, or "In a meeting". What it read, and how far into
+member is them; a status is their newest profile's in the rooms the watch reads. What it read, and how far into
 each writer, is kept in `watch.json`, so each read starts where the last one ended. It writes nothing to the
 account: the watch isn't one of its writers, and answering a request or starting a direct room takes a device of the
 identity (capy-worker's `contactpost.js` delivers them), so the list says to do those on the iPhone. As in its rooms,

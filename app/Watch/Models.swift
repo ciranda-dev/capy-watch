@@ -22,7 +22,6 @@ struct Person: Hashable {
   var photo: Data? = nil
   var status: String? = nil
   var statusEnds: Date? = nil
-  var meetingEnds: Date? = nil
 }
 
 struct OrgRow: Identifiable, Hashable, Decodable {
