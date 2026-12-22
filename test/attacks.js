@@ -6,6 +6,7 @@ const { editKeyId } = require('capy-worker/lib/shred')
 const { Records } = require('../lib/records')
 
 const ROOM = b4a.toString(crypto.randomBytes(32), 'hex')
+const TOPIC = b4a.toString(crypto.randomBytes(32), 'hex')
 const hex = (key) => b4a.toString(key, 'hex')
 
 async function people() {
@@ -17,7 +18,7 @@ async function people() {
   const [bruno, carla] = await Promise.all(
     [generateWords(), generateWords()].map((w) => Identity.from(w))
   )
-  const records = new Records(ROOM)
+  const records = new Records(ROOM, TOPIC)
   const writers = {
     ana: hex(crypto.randomBytes(32)),
     bruno: hex(crypto.randomBytes(32)),
@@ -35,6 +36,10 @@ async function people() {
 
 function t0(ok) {
   if (!ok) throw new Error('not taken')
+}
+
+function join(who, writer, at, topic = TOPIC) {
+  return { key: writer, identity: who.key, at, proof: who.sign(signable.join(topic, { writer })) }
 }
 
 function sign(who, kind, fields) {
@@ -211,7 +216,7 @@ test('should hold roles, renames, pictures, pins, deletes, departures and remove
   take(carla, '@capy/leave-room', sign(carla, 'departure', { at: 2000 }))
   const gone = message(carla, 2500)
   t.ok(records.refused(gone.m, gone.signed), 'nothing after she left')
-  records.arrived(hex(carla.key), 3000)
+  records.joined(join(carla, crypto.randomBytes(32), 3000), writers.ana, hex(ana.key))
   const back = message(carla, 3500)
   t.absent(records.refused(back.m, back.signed), 'until she is let in again')
 
@@ -328,6 +333,9 @@ test('should take no join replayed for a writer it already follows', async (t) =
     () => Promise.resolve()
   )
   room._follow(writer, carla.key)
+  room.records.known(hex(writer), hex(carla.key))
+  const added = { key: crypto.randomBytes(32), identity: ana.key }
+  room._joined(join(carla, writer, 1000, hex(topic)), added)
   const at = 2000
   room.records.take(
     '@capy/leave-room',
@@ -335,8 +343,86 @@ test('should take no join replayed for a writer it already follows', async (t) =
     hex(writer),
     hex(carla.key)
   )
-  const join = { key: writer, identity: carla.key, at: 3000 }
-  join.proof = carla.sign(signable.join(hex(topic), { writer }))
-  room._joined(join, { key: crypto.randomBytes(32), identity: ana.key })
+  room._joined(join(carla, writer, 3000, hex(topic)), {
+    key: crypto.randomBytes(32),
+    identity: ana.key
+  })
   t.ok(room.records.left(hex(carla.key), 3500), 'her old join, sent again, doesn’t bring her back')
+})
+
+test('should take back who left and was let in again with a new writer, before the link or after', async (t) => {
+  const { ana, carla, records, writers } = await people()
+  const old = hex(crypto.randomBytes(32))
+  const again = crypto.randomBytes(32)
+  records.known(old, hex(carla.key))
+  records.known(hex(again), hex(carla.key))
+  records.take('@capy/leave-room', sign(carla, 'departure', { at: 2000 }), old, hex(carla.key))
+  records.joined(join(carla, again, 3000), writers.ana, hex(ana.key))
+  const back = message(carla, 3500)
+  t.absent(records.refused(back.m, back.signed), 'the link named both her writers, and she is back')
+})
+
+test('should count as an arrival only a first writer or a comeback, not a second device', async (t) => {
+  const { ana, bruno, records, writers } = await people()
+  records.known(writers.bruno, hex(bruno.key))
+  records.joined(join(bruno, crypto.randomBytes(32), 4000), writers.ana, hex(ana.key))
+  t.ok(
+    records.mayVote(hex(bruno.key), 3500),
+    'his phone, added later, keeps his vote on an older poll'
+  )
+})
+
+test('should take no add-writer from someone banned by then, whichever is read first', async (t) => {
+  const { ana, bruno, carla, records, writers } = await people()
+  records.take(
+    '@capy/leave-room',
+    sign(carla, 'departure', { at: 1000 }),
+    writers.carla,
+    hex(carla.key)
+  )
+  records.joined(join(carla, crypto.randomBytes(32), 3000), writers.bruno, hex(bruno.key))
+  records.take(
+    '@capy/set-ban',
+    sign(ana, 'ban', { target: bruno.key, banned: true, writers: [], at: 2000 }),
+    writers.ana,
+    hex(ana.key)
+  )
+  t.ok(records.left(hex(carla.key), 3500), 'a banned member’s writer lets nobody back in')
+})
+
+test('should take back a reaction while muted, and write a reply on its prekeys alone', async (t) => {
+  const { Room } = require('../lib/room')
+  const device = crypto.keyPair()
+  const me = await Identity.from(generateWords())
+  const { ana } = await people()
+  const data = {
+    id: 'room',
+    name: 'Design',
+    key: b4a.from(ROOM, 'hex'),
+    encryptionKey: crypto.randomBytes(32),
+    topic: b4a.from(TOPIC, 'hex'),
+    members: [],
+    writers: [],
+    prekeys: [],
+    mine: { prekeys: [] }
+  }
+  const room = new Room({}, data, { device, lineage: me.lineage, identity: me.key }, () =>
+    Promise.resolve()
+  )
+  room.records.take('@capy/set-owner', sign(ana, 'owner', { at: 1 }), ROOM, hex(ana.key))
+  room.records.take(
+    '@capy/set-mute',
+    sign(ana, 'mute', { target: me.key, muted: true, at: 2 }),
+    ROOM,
+    hex(ana.key)
+  )
+  const { m } = message(ana, 3)
+  room.messages.set('m', m)
+  const written = []
+  room._write = (name, fields) => written.push([name, fields.on])
+  await t.exception(room.react('m', '👍', true), /muted/)
+  await room.react('m', '👍', false)
+  t.alike(written, [['@capy/set-reaction', false]], 'taken back, as apply takes it')
+  room._scan = () => t.fail('a reply waits for no history')
+  await room.page({ limit: 1, scan: false })
 })

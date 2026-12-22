@@ -36,7 +36,8 @@ function serve(stream, open, { push = null } = {}) {
     if (!token || !push) return
     const by = new Map([[watch.relay, []]])
     for (const relay of registered) by.set(relay, [])
-    const listened = watch.linked ? topics(watch.state).filter((t) => !watch.room(t.roomId).muted) : []
+    const heard = (room) => !room.muted && room.standing !== 'removed'
+    const listened = watch.linked ? topics(watch.state).filter((t) => heard(watch.room(t.roomId))) : []
     for (const { roomId, topic } of listened) {
       const relay = watch.relayOf(roomId)
       if (!by.has(relay)) by.set(relay, [])
@@ -87,7 +88,7 @@ function serve(stream, open, { push = null } = {}) {
   function lineOf(line, room) {
     return {
       ...personOf(line.by, room.names.get(line.by) ?? null),
-      id: 'line-' + line.at + '-' + line.kind,
+      id: 'line-' + line.at + '-' + line.kind + '-' + line.by,
       at: line.at,
       kind: 'line',
       locked: false,

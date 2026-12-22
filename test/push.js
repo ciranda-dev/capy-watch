@@ -59,6 +59,13 @@ test('opens no text whose writer, signer, prekey or box is not the room’s', as
   t.is(await open(other, 'not base64 of a push'), null)
 })
 
+test('says a room by the name it was given since the link', async (t) => {
+  const kept = rows.find((row) => row.blockKept).base64
+  const state = await stateOf()
+  state.rooms[0].shownName = 'Ana, Bo and Carla'
+  t.is((await open(state, kept)).room, 'Ana, Bo and Carla')
+})
+
 test('opens no text of someone the room banned, muted or let go, nor from a removed device’s writer', async (t) => {
   const kept = rows.find((row) => row.blockKept).base64
   const unopened = { roomId: 'room', room: 'Ana and Bo', author: null, text: null }

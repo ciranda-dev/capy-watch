@@ -351,7 +351,7 @@ class Watch extends ReadyResource {
   async _ready(roomId) {
     const room = this.room(roomId)
     await room.publish()
-    if (!room.readable()) await room.page({ limit: 1 })
+    if (!room.readable()) await room.page({ limit: 1, scan: false })
     return room
   }
 
