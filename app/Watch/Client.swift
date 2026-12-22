@@ -108,6 +108,7 @@ final class Client {
     model.startRecording = { recorder in recorder.start() }
     model.sendRecording = { [weak self] room, recorder in self?.sendVoice(room, recorder) }
     model.tryAgain = { [weak self] in self?.open() }
+    model.loadContacts = { [weak self] in self?.contacts() }
     MediaCenter.shared.fetchPhoto = { [weak self] key in try await self?.photo(key) }
     MediaCenter.shared.fetchVoice = { [weak self] key in try await self?.voice(key) }
     // from what is kept, not the worklet, which takes seconds to start on a watch
@@ -374,6 +375,29 @@ final class Client {
     return true
   }
 
+  // read again each time the list opens: the account's other devices change it
+  private func contacts() {
+    Task {
+      guard let model else { return }
+      guard let read: Contacts = await call("contacts") else {
+        if case .people(let rows, let requests, _) = model.contacts {
+          model.contacts = .people(rows, requests: requests, reached: false)
+        } else {
+          model.contacts = .people([], requests: 0, reached: false)
+        }
+        return
+      }
+      let rows = read.people.map {
+        ContactRow(
+          id: $0.key, name: $0.name.isEmpty ? String(localized: "Someone") : $0.name, look: Self.look($0.key),
+          status: $0.status, room: $0.room)
+      }
+      model.contacts = .people(
+        rows.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, requests: read.requests,
+        reached: read.reached)
+    }
+  }
+
   private func older(_ room: String) {
     limits[room, default: Self.page] += Self.page
     model?.updating = true
@@ -526,6 +550,7 @@ final class Client {
     model?.messages = [:]
     model?.orgs = []
     model?.rooms = .loading
+    model?.contacts = .loading
     Task {
       do {
         try await busy { try await self.worklet().call("erase") }
@@ -628,6 +653,8 @@ final class Client {
   private struct State: Decodable { let linked: Bool }
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
   private struct Room: Decodable { let id, name: String; let muted: Bool; let org: OrgRow? }
+  private struct Contact: Decodable { let key, name: String; let status, room: String? }
+  private struct Contacts: Decodable { let people: [Contact]; let requests: Int; let reached: Bool }
   private struct Joined: Decodable { let joined: [String]; let ended: String }
   private struct Sent: Decodable { let id: String; let held: Bool }
   private struct Held: Decodable { let held: Bool }

@@ -44,6 +44,7 @@ room joined after the link reaches the watch once both are in reach. It also sen
 | `lib/gateways.js`    | capy-watch                         | the iPhone's map, checked whole: each organization's gateway, name and rooms                               |
 | `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                          |
 | `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written |
+| `lib/contacts.js`    | capy-watch                         | the account's contacts, contact requests and direct rooms, read from its devices' writers                  |
 | `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                        |
 | `lightwriters.js`    | capy-worker main                   | every member's device wakes the watch's writer in its room's Autobase                                      |
 | `@ciranda/dht-relay` | `ciranda-dev/hyperswarm-dht-relay` | what a relayed client needs that dht-relay 0.4.3 lacks (below)                                             |
@@ -126,6 +127,21 @@ hold and wake its writer (capy-worker's `lightwriters.js`): Autobase 7.28.2 does
 nobody wakes. "Sent" is a blind peer holding every block of it (`room.held()`, which `send` waits for up to 20 s
 and answers as `held`): a watch can be suspended at any moment, and what only it holds reaches nobody until it runs
 again. The prekey turns over once a day while the app runs, sending or not, and a failed turn tries again.
+
+**Contacts.** The watch reads the account's own records as it reads a room's: each device's writer of the account
+(the first is the account's key, the others come from its `@capy/set-device` records), raw, through the blind peers
+that keep the account, opened with the welcome's account encryption key. It takes what capy-worker's account apply
+takes, each record signed by the account's identity and the newest of each winning: `@capy/set-contact` (the mutual
+ones are listed, by their nickname, else the name kept with them, else the one a room of the watch shows, else the
+one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new` are counted)
+and `@capy/add-room` (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
+member is them; a status is the one their profile shows in a room the watch reads. What it read, and how far into
+each writer, is kept in `watch.json`, so each read starts where the last one ended. It writes nothing to the
+account: the watch isn't one of its writers, and answering a request or starting a direct room takes a device of the
+identity (capy-worker's `contactpost.js` delivers them), so the list says to do those on the iPhone. As in its rooms,
+a revoked or removed device's records still count. It needs capy-worker 1.4.0's records (`saved`, `mutual` and the
+rest of `@capy/contact`), on the account's devices and in its own build: without them nobody is mutual, and the
+list is empty.
 
 **Keys.** In the proof, `watch.json` (0600, written whole through a temporary file, one write at a time): the device
 key pair, the lineage, the rooms' keys, the writers let in after the link, the other devices' newest prekeys, its own
@@ -252,7 +268,8 @@ The watch's side of capy-worker is on its main (`watchchannel.js`, `watchlink.js
 2. Rooms after the link with no iPhone: the welcome has the account's key and encryption key, so the watch can read
    the account's writers as it reads a room's (its `add-room` records carry each room's invite) and join a new room
    through blind-pairing with any member online (above); renames, the account's mutes, the watch's own removal from
-   there too. Today they come only when its iPhone links it again.
+   there too. Today they come only when its iPhone links it again; the watch reads the account's writers for its
+   contacts only (above).
 
 ## The app
 
@@ -261,7 +278,7 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
 - **The worklet** (`app/worklet.js`): capy-watch through bare-kit-swift, on a thread of its own, as `bare-watchos` runs
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
-  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `linkAgain`, `cancelLink`, `rooms`, `orgs`, `page`, `file`,
+  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `linkAgain`, `cancelLink`, `rooms`, `orgs`, `contacts`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
   `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.

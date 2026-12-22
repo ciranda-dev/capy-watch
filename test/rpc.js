@@ -100,6 +100,11 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const { result: rooms } = await watch.call('rooms')
   t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1, org: null }])
   t.alike((await watch.call('orgs')).result, [], 'no organization before the iPhone’s map')
+  t.alike(
+    (await watch.call('contacts')).result,
+    { people: [], requests: 0, reached: true },
+    'no contacts yet, read from the account'
+  )
   const anaRoom = ana.account._room(roomId)
   const writer = watch.server.watch.room(roomId).writer.key
   await until(() => anaRoom.base.view.get('@capy/prekeys', { writer }), 'Ana takes its prekey')

@@ -155,6 +155,106 @@
         }
       }
     },
+    "%lld contact requests": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld contact request"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld contact requests"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pedido de contato"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pedidos de contato"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitud de contacto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitudes de contacto"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا طلبات اتصال"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "طلب اتصال واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "طلبا اتصال"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلبات اتصال"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلب اتصال"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلب اتصال"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld rooms": {
       "localizations": {
         "en": {
@@ -761,6 +861,28 @@
         }
       }
     },
+    "Add contacts on your iPhone. They show here once they say yes.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione contatos no seu iPhone. Eles aparecem aqui quando aceitarem."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade contactos en tu iPhone. Aparecen aquí cuando acepten."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف جهات اتصال على iPhone. تظهر هنا بعد أن يوافقوا."
+          }
+        }
+      }
+    },
     "Adding this watch to %lld rooms…": {
       "localizations": {
         "en": {
@@ -879,6 +1001,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "اسمح بالميكروفون من الإعدادات ← الخصوصية والأمن ← الميكروفون"
+          }
+        }
+      }
+    },
+    "Answer them on your iPhone": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responda no seu iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respóndelas en tu iPhone"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أجب عنها على iPhone"
           }
         }
       }
@@ -1253,6 +1397,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "الرمز مطابق"
+          }
+        }
+      }
+    },
+    "Contacts": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contatos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contactos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جهات الاتصال"
           }
         }
       }
@@ -1917,6 +2083,28 @@
         }
       }
     },
+    "No contacts yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum contato ainda"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay contactos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا جهات اتصال بعد"
+          }
+        }
+      }
+    },
     "No device connected to you has it yet": {
       "localizations": {
         "pt-BR": {
@@ -1957,6 +2145,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا رسائل بعد"
+          }
+        }
+      }
+    },
+    "No one by that name": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém com esse nome"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie con ese nombre"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا أحد بهذا الاسم"
           }
         }
       }
@@ -2243,6 +2453,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح غرفي"
+          }
+        }
+      }
+    },
+    "Opening your contacts…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrindo seus contatos…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo tus contactos…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فتح جهات اتصالك…"
           }
         }
       }
@@ -2687,6 +2919,28 @@
         }
       }
     },
+    "Search": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بحث"
+          }
+        }
+      }
+    },
     "Seen": {
       "localizations": {
         "pt-BR": {
@@ -2925,6 +3179,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "حدث خطأ بين الجهازين: ابدأ من جديد"
+          }
+        }
+      }
+    },
+    "Start this chat on your iPhone": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comece esta conversa no seu iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza este chat en tu iPhone"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابدأ هذه المحادثة على iPhone"
           }
         }
       }

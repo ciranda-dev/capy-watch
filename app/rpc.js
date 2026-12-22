@@ -137,6 +137,10 @@ function serve(stream, open, { push = null } = {}) {
       return watch.orgs()
     },
 
+    contacts() {
+      return watch.contactList()
+    },
+
     async page({ room: id, limit }) {
       const room = roomOf(id)
       const page = await room.page({ limit })

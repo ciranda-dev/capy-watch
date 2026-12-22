@@ -6,6 +6,7 @@ struct RoomsScreen: View {
   var connection: Connection = .ok
   var updating = false
   var onOpen: (RoomRow) -> Void = { _ in }
+  var onContacts: () -> Void = {}
   var onSettings: () -> Void = {}
   @Environment(\.theme) private var theme
 
@@ -55,6 +56,17 @@ struct RoomsScreen: View {
     .background(p.bg)
     .navigationTitle(Text("Rooms"))
     .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        Button(action: onContacts) {
+          CapyIcon(.users, size: 16)
+            .foregroundStyle(p.text2)
+            .frame(width: 30, height: 30)
+            .background(p.btn2Bg, in: Circle())
+            .overlay(Circle().strokeBorder(p.btn2Line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Contacts"))
+      }
       ToolbarItem(placement: .topBarTrailing) {
         Button(action: onSettings) {
           CapyIcon(.settings, size: 16)

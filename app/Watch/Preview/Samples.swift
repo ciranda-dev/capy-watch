@@ -12,6 +12,15 @@ enum Samples {
 
   static let code = LinkCode(nameplate: "4821", secret: "QK7M3X")
 
+  static let contacts: [ContactRow] = [
+    ContactRow(id: "a", name: "Ana", look: 1, status: "🍜 Lunch", room: "ana"),
+    ContactRow(id: "b", name: "Bruno", look: 3, room: "bruno"),
+    ContactRow(id: "c", name: "Carla Mendes", look: 2, status: "In a meeting until 15:00"),
+    ContactRow(id: "d", name: "Davi", look: 4, room: "davi"),
+    ContactRow(id: "e", name: "Eva", look: 0),
+    ContactRow(id: "l", name: "Lu", look: 2, status: "🏖️ Away", room: "lu"),
+  ]
+
   static let rooms: [RoomRow] = [
     RoomRow(id: "design", name: "Design weekly", look: 0, preview: .text("Can we move the review to 15:00?"), previewBy: "Ana", at: ago(40), unread: 3, pinned: true),
     RoomRow(id: "ops", name: "Ops", look: 1, preview: .code("npm run notices"), previewBy: "Bruno", at: ago(3 * 3600), unread: 1),
@@ -113,6 +122,14 @@ struct GalleryView: View {
     case "room-new": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.messages[4...5]), firstUnread: "5")
     case "room-code": RoomScreen(room: Samples.rooms[1], messages: [Samples.messages[3]])
     case "room-empty": RoomScreen(room: Samples.rooms[4], messages: [])
+    case "contacts": ContactsScreen(state: .people(Samples.contacts, requests: 2, reached: true))
+    case "contacts-one-request": ContactsScreen(state: .people(Samples.contacts, requests: 1, reached: true))
+    case "contacts-search": ContactsScreen(state: .people(Samples.contacts, requests: 2, reached: true), query: "ca")
+    case "contacts-none-found": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: true), query: "zé")
+    case "contacts-phone": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: true), phoneOnly: Samples.contacts[2])
+    case "contacts-offline": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: false))
+    case "contacts-empty": ContactsScreen(state: .people([], requests: 0, reached: true))
+    case "contacts-loading": ContactsScreen(state: .loading)
     case "settings": SettingsScreen(language: nil, version: "0.1.0 (1)", linked: true)
     case "language": LanguageScreen(language: .ptBR, onPick: { _ in })
     case "remove": RemoveWatchScreen(onRemove: {}, onCancel: {})

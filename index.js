@@ -9,6 +9,7 @@ const { STATUS, LINK_FOR, REACH_FOR, codeOf } = require('capy-worker/lib/watchli
 const { LinkChannel } = require('capy-worker/lib/watchchannel')
 const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
+const { Contacts } = require('./lib/contacts')
 const { Network } = require('./lib/network')
 const { gatewaysOf, orgOf, NONE } = require('./lib/gateways')
 const state = require('./lib/state')
@@ -30,6 +31,7 @@ class Watch extends ReadyResource {
     this.state = null
     this.gateways = NONE
     this.rooms = new Map()
+    this.contacts = null
     this.linking = null
     this.rotating = null
     this.saving = Promise.resolve()
@@ -272,6 +274,53 @@ class Watch extends ReadyResource {
     this._join(room)
   }
 
+  async contactList() {
+    if (!this.linked) throw new Error('Not linked')
+    const contacts = await this._contacts()
+    const reached = await contacts.update()
+    const me = b4a.toString(this.state.identity, 'hex')
+    const { people, direct } = contacts.data
+    const rooms = [...this.rooms.values()]
+    const directs = new Map()
+    for (const room of rooms) {
+      if (!direct.includes(room.id)) continue
+      const others = room.data.members
+        .map((m) => b4a.toString(m.identity, 'hex'))
+        .filter((key) => key !== me)
+      if (others.length === 1) directs.set(others[0], room.id)
+    }
+    const list = []
+    for (const [key, person] of Object.entries(people)) {
+      if (!person.mutual || person.blocked) continue
+      // their newest profile, as rooms the watch read less of can hold an older one
+      const newest = rooms
+        .filter((room) => room.profiles.has(key))
+        .sort((a, b) => b.profiles.get(key).at - a.profiles.get(key).at)[0]
+      const known = rooms.map((room) => room.names.get(key)).find(Boolean)
+      list.push({
+        key,
+        name: person.nickname || person.name || known || contacts.askedAs(key),
+        status: newest?.statusOf(key)?.text ?? null,
+        room: directs.get(key) ?? null
+      })
+    }
+    return { people: list, requests: contacts.requests(), reached }
+  }
+
+  // opened once asked for: what can't be read there must not stop the rooms
+  _contacts() {
+    this.contacts ??= (async () => {
+      const contacts = new Contacts(this.store, this.state, () => this._save())
+      await contacts.open()
+      this.network.join(contacts)
+      return contacts
+    })().catch((err) => {
+      this.contacts = null
+      throw err
+    })
+    return this.contacts
+  }
+
   room(id) {
     const room = this.rooms.get(id)
     if (!room) throw new Error('No such room')
@@ -315,6 +364,8 @@ class Watch extends ReadyResource {
     clearInterval(this.rotating)
     if (this.linking) await this.linking.close()
     for (const room of this.rooms.values()) await room.close()
+    const contacts = await this.contacts?.catch(noop)
+    await contacts?.close()
     await this.saving // nothing written after an erase
     await this.placing
     for (const network of this.networks.values()) await network.close()

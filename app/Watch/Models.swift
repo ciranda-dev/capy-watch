@@ -181,6 +181,20 @@ enum RoomsState: Hashable {
   case rooms([RoomRow])
 }
 
+struct ContactRow: Identifiable, Hashable {
+  var id: String
+  var name: String
+  var look: Int
+  var status: String? = nil
+  var room: String? = nil
+}
+
+enum ContactsState: Hashable {
+  case loading
+  // reached: false when nobody had the account's writers, so the list is what this watch last read
+  case people([ContactRow], requests: Int, reached: Bool)
+}
+
 enum When {
   private static let minute: TimeInterval = 60
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 enum StateKind {
   case noRooms
+  case noContacts
   case noNetwork
   case gatewayUnreachable
   case notLinked
@@ -38,6 +39,7 @@ struct StateCard: View {
   private var title: LocalizedStringKey {
     switch kind {
     case .noRooms: return "No rooms yet"
+    case .noContacts: return "No contacts yet"
     case .noNetwork: return "Capy can't reach the network"
     case .gatewayUnreachable: return "Capy's gateway isn't answering"
     case .notLinked: return "Not linked"
@@ -50,6 +52,7 @@ struct StateCard: View {
   private var line: LocalizedStringKey {
     switch kind {
     case .noRooms: return "Create a room or join one on your phone or computer. It shows here once it has a message."
+    case .noContacts: return "Add contacts on your iPhone. They show here once they say yes."
     case .noNetwork: return "Your watch is off Wi‑Fi and mobile data, or neither reaches the internet. Nothing is lost: messages come once it is back."
     case .gatewayUnreachable: return "Your watch is online, but the team's gateway didn't answer. Try again in a moment."
     case .notLinked: return "This watch isn't on a Capy account. Link it from a device that has one."
@@ -61,7 +64,7 @@ struct StateCard: View {
 
   private var button: LocalizedStringKey? {
     switch kind {
-    case .noRooms, .didntStart: return nil
+    case .noRooms, .noContacts, .didntStart: return nil
     case .noNetwork, .gatewayUnreachable: return "Try again"
     case .notLinked: return "Link to my account"
     case .didntOpen, .notErased: return "Remove this watch"
@@ -70,7 +73,7 @@ struct StateCard: View {
 
   private var icon: IconName? {
     switch kind {
-    case .noRooms, .didntStart: return nil
+    case .noRooms, .noContacts, .didntStart: return nil
     case .noNetwork, .gatewayUnreachable: return .refresh
     case .notLinked: return .link
     case .didntOpen, .notErased: return .trash

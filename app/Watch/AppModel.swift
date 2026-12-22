@@ -17,6 +17,7 @@ final class AppModel {
   var connection: Connection = .ok
   var rooms: RoomsState = .loading
   var orgs: [OrgRow] = []
+  var contacts: ContactsState = .loading
   var messages: [String: [MessageRow]] = [:]
   var firstUnread: [String: String] = [:]
   var updating = false
@@ -34,6 +35,7 @@ final class AppModel {
   var reconnect: () -> Void = {}
   var tryAgain: () -> Void = {}
   var openedRoom: (_ roomId: String) -> Void = { _ in }
+  var loadContacts: () -> Void = {}
   var loadOlder: (_ roomId: String) -> Void = { _ in }
   var startRecording: (_ recorder: VoiceRecorder) -> Void = { _ in }
   var sendRecording: (_ roomId: String, _ recorder: VoiceRecorder) -> Void = { _, _ in }
@@ -116,6 +118,7 @@ struct RootView: View {
           RoomsScreen(
             state: model.rooms, orgs: model.orgs, connection: model.connection, updating: model.updating,
             onOpen: { path.append(Route.room($0.id)) },
+            onContacts: { path.append(Route.contacts) },
             onSettings: { path.append(Route.settings) }
           )
           .navigationDestination(for: Route.self) { route in
@@ -131,6 +134,9 @@ struct RootView: View {
                   updating: model.updating, onOlder: { model.loadOlder(id) })
                   .onDisappear { model.openedRoom(id) }
               }
+            case .contacts:
+              ContactsScreen(state: model.contacts, connection: model.connection, onOpen: { path.append(Route.room($0)) })
+                .onAppear { model.loadContacts() }
             case .settings:
               SettingsScreen(
                 language: model.language, version: model.version, linked: true, pushFailed: model.pushFailed,
@@ -173,6 +179,7 @@ struct RootView: View {
 
   enum Route: Hashable {
     case room(String)
+    case contacts
     case settings
   }
 }
