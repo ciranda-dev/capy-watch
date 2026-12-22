@@ -9,7 +9,7 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 env:
-  BARE_WATCHOS_REF: v0.1.0
+  BARE_WATCHOS_REF: v0.1.1
 jobs:
   watch:
     runs-on: macos-26
