@@ -131,11 +131,11 @@ again. The prekey turns over once a day while the app runs, sending or not, and 
 **Contacts.** The watch reads the account's own records as it reads a room's: each device's writer of the account
 (the first is the account's key, the others come from its `@capy/set-device` records), raw, through the blind peers
 that keep the account, opened with the welcome's account encryption key. It takes what capy-worker's account apply
-takes, each record signed by the account's identity and the newest of each winning: `@capy/set-contact` (the mutual
+takes, contacts and offers signed by the account's identity and the newest of each winning: `@capy/set-contact` (the mutual
 ones are listed, by their nickname, else the name kept with them, else the one a room of the watch shows, else the
-one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new` are counted)
-and `@capy/add-room` (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
-member is them; a status is the one their profile shows in a room the watch reads. What it read, and how far into
+one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new`, from someone not blocked, are counted)
+and `@capy/add-room` from any of its writers (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
+member is them; a status is their newest profile's in the rooms the watch reads, or "In a meeting". What it read, and how far into
 each writer, is kept in `watch.json`, so each read starts where the last one ended. It writes nothing to the
 account: the watch isn't one of its writers, and answering a request or starting a direct room takes a device of the
 identity (capy-worker's `contactpost.js` delivers them), so the list says to do those on the iPhone. As in its rooms,
@@ -145,7 +145,7 @@ list is empty.
 
 **Keys.** In the proof, `watch.json` (0600, written whole through a temporary file, one write at a time): the device
 key pair, the lineage, the rooms' keys, the writers let in after the link, the other devices' newest prekeys, its own
-prekeys' private halves. On a watch the same file, in the App Group's container (below).
+prekeys' private halves, and the contacts read from the account (`contacts`). On a watch the same file, in the App Group's container (below).
 
 **The relay's session.** The relay ends a session it hasn't heard from in 60 s, as when watchOS suspends the app.
 Everything over it goes with it, so the watch makes a new one 5 s later, or at once when the app comes back
