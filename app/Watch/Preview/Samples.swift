@@ -143,6 +143,7 @@ struct GalleryView: View {
     case "contacts-offline": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: false))
     case "contacts-empty": ContactsScreen(state: .people([], requests: 0, reached: true))
     case "contacts-loading": ContactsScreen(state: .loading)
+    case "room-records": RoomScreen(room: Samples.rooms[0], messages: Samples.records)
     case "room-pin": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.records[1...2]))
     case "room-poll": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.records[3...5]))
     case "room-muted": RoomScreen(room: { var r = Samples.rooms[0]; r.standing = .muted; return r }(), messages: Array(Samples.records[3...4]))

@@ -36,7 +36,8 @@ struct RoomScreen: View {
     let p = theme.palette
     ScrollViewReader { reader in
       ScrollView {
-        LazyVStack(spacing: 4) {
+        // not lazy: a lazy stack opened at its bottom drew nothing once rows of mixed heights passed a screen
+        VStack(spacing: 4) {
           if messages.isEmpty {
             EmptyRoom(name: room.name).padding(.top, 10)
           }
