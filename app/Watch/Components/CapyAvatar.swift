@@ -21,8 +21,8 @@ struct CapyAvatar: View {
     ZStack(alignment: .bottomTrailing) {
       ZStack {
         Circle().fill(fill)
-        if let photo, let image = UIImage(data: photo) {
-          Image(uiImage: image)
+        if let photo, let image = Previews.image(photo) {
+          Image(decorative: image, scale: 1)
             .resizable()
             .scaledToFill()
             .frame(width: size, height: size)
@@ -45,5 +45,42 @@ struct CapyAvatar: View {
       }
     }
     .accessibilityHidden(true)
+  }
+}
+
+struct OrgMark: View {
+  let name: String
+  var size: CGFloat = 18
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    let p = theme.palette
+    Text(CapyAvatar.initial(name))
+      .font(CapyFont.sans(size * 0.55, .extrabold))
+      .foregroundStyle(p.onAccent)
+      .frame(width: size, height: size)
+      .background(p.accent, in: RoundedRectangle(cornerRadius: size * 0.3))
+      .accessibilityHidden(true)
+  }
+}
+
+struct OrgTag: View {
+  let name: String
+  var sharedWith: String? = nil // a shared room: name is its host's
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    let p = theme.palette
+    HStack(spacing: 5) {
+      OrgMark(name: name, size: 16)
+      Text(verbatim: name).font(Type.pill).foregroundStyle(p.text2).lineLimit(1)
+      if sharedWith != nil { CapyIcon(.link, size: 11).foregroundStyle(p.text3) }
+    }
+    .padding(.leading, 2)
+    .padding(.trailing, 8)
+    .padding(.vertical, 2)
+    .background(p.accentSoft, in: Capsule())
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(sharedWith.map { Text("Room of \(name), shared with \($0)") } ?? Text("Room of \(name)"))
   }
 }

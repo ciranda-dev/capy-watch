@@ -16,6 +16,7 @@ final class Client {
   private weak var model: AppModel?
   private var rooms: [Room] = []
   private var limits: [String: Int] = [:]
+  private var changing: Set<String> = []
   private var code: LinkCode?
   private var expires = Date()
   private var label = ""
@@ -25,6 +26,8 @@ final class Client {
   private var inFlight = 0 // sends and replies: the worklet isn't suspended under them
   private var stopped = false // the last worklet stopped: the next one is told the APNs token again
   private var restartedAt: ContinuousClock.Instant?
+  private var answered = false
+  private var again: LinkCode?
   private var token: String?
   private var gateways: String?
   private var polling: Task<Void, Never>?
@@ -86,12 +89,15 @@ final class Client {
     self.model = model
     model.pushFailed = pushFailed
     if Self.relay.isEmpty {
+      model.phase = .notLinked
       model.connection = .noGateway
       model.startLink = { [weak model] in model?.link = .noGateway }
       return
     }
     model.startLink = { [weak self] in self?.startLink() }
-    Phone.shared.onLink = { [weak self] code in self?.linkFromPhone(code) }
+    Phone.shared.onLink = { [weak self] code, again in
+      if again { self?.linkAgain(code) } else { self?.linkFromPhone(code) }
+    }
     Phone.shared.onGateways = { [weak self] gateways in self?.setGateways(gateways) }
     Phone.shared.start()
     model.cancelLink = { [weak self] in Task { await self?.cancelLink() } }
@@ -100,11 +106,17 @@ final class Client {
     model.removeWatch = { [weak self] in self?.erase() }
     model.reconnect = { [weak self] in Task { await self?.reconnect() } }
     model.loadOlder = { [weak self] room in self?.older(room) }
+    model.react = { [weak self] room, row, emoji, on in self?.react(room, row, emoji, on) }
+    model.edit = { [weak self] room, row, text in self?.edit(room, row, text) }
+    model.vote = { [weak self] room, row, option in self?.vote(room, row, option) }
     model.startRecording = { recorder in recorder.start() }
     model.sendRecording = { [weak self] room, recorder in self?.sendVoice(room, recorder) }
     model.tryAgain = { [weak self] in self?.open() }
+    model.loadContacts = { [weak self] in self?.contacts() }
     MediaCenter.shared.fetchPhoto = { [weak self] key in try await self?.photo(key) }
     MediaCenter.shared.fetchVoice = { [weak self] key in try await self?.voice(key) }
+    // from what is kept, not the worklet, which takes seconds to start on a watch
+    model.phase = Storage.folder.map(Storage.linked(in:)) == true ? .linked : .notLinked
     open()
   }
 
@@ -114,25 +126,29 @@ final class Client {
       model.phase = .broken(.didntStart)
       return
     }
+    let shown = model.phase
     Task {
       var state: State?
       // the notification extension's worklet may hold the store a moment
-      for delay in [0, 1, 3] where state == nil {
+      for delay in [0, 1, 3] where state == nil && model.phase == shown {
         if delay > 0 {
           restart()
           try? await Task.sleep(for: .seconds(delay))
         }
         state = await call("state")
       }
-      guard let state else {
-        model.phase = .broken(.didntOpen)
-        return
+      if let state, shown == .linked || shown == .notLinked, state.linked != (shown == .linked) {
+        log.error("watch.json and the worklet disagree on the link")
       }
+      let before = model.phase
+      let code = again
+      again = nil // a code the first answer doesn't run is stale by the next
+      if before.known(state?.linked, asked: shown) { answered = true }
+      model.phase = before.after(state?.linked, asked: shown)
+      guard before == shown, let state else { return }
       if state.linked {
-        model.phase = .linked
         await reload()
-      } else if case .broken = model.phase {
-        model.phase = .notLinked
+        if let code { linkAgain(code) }
       }
       #if DEBUG
       // a simulator can't be tapped: `-autoLink 1` presses "Link to my account"
@@ -182,6 +198,7 @@ final class Client {
   }
 
   private func reconnect() async {
+    guard answered else { return }
     let restarted = started == nil
     do {
       try await worklet().call("reconnect")
@@ -201,6 +218,31 @@ final class Client {
     guard let model, model.phase != .linked, !linking else { return }
     model.phase = .linking
     startLink(code)
+  }
+
+  // nothing is shown: the rooms the account joined since the link come into the list
+  private func linkAgain(_ code: LinkCode) {
+    guard model?.phase == .linked else {
+      log.notice("a code to link again while not linked: dropped")
+      return
+    }
+    // a code that woke the app comes before the worklet's first answer: open() runs it then
+    guard answered else {
+      again = code
+      return
+    }
+    again = nil
+    Task {
+      do {
+        let params = ["nameplate": code.nameplate, "secret": code.secret]
+        let link: Joined = try await busy { try await self.worklet().call("linkAgain", params) }
+        if link.ended != "linked" { log.notice("linked again: \(link.ended, privacy: .public)") }
+        if !link.joined.isEmpty { await busy { await self.reload() } }
+      } catch {
+        log.error("linkAgain: \(error.localizedDescription, privacy: .public)")
+        await busy { await self.reload() } // the rooms that opened before one failed are kept
+      }
+    }
   }
 
   private func startLink(_ given: LinkCode? = nil) {
@@ -271,13 +313,21 @@ final class Client {
     }
   }
 
+  // the rooms and whose each is, as the iPhone's map names them
+  private func list() async -> Bool {
+    guard let model, let rooms: [Room] = await call("rooms") else { return false }
+    let orgs: [OrgRow] = await call("orgs") ?? [] // the rooms show without their organizations' names
+    self.rooms = rooms
+    model.orgs = orgs
+    showRooms()
+    return true
+  }
+
   private func reload() async {
-    guard let model, let rooms: [Room] = await call("rooms") else {
+    guard let model, await list() else {
       model?.connection = .gatewayUnreachable
       return
     }
-    self.rooms = rooms
-    showRooms()
     var reached = rooms.isEmpty
     for room in rooms {
       if await load(room.id) { reached = true }
@@ -314,9 +364,15 @@ final class Client {
   private func load(_ room: String) async -> Bool {
     let limit = limits[room, default: Self.page]
     guard let page: [Decoded<Message>] = await call("page", ["room": room, "limit": limit]) else { return false }
+    // what apply refused since, or someone deleted, leaves the room: only what isn't sent yet stays besides the page
+    let before = model?.messages[room] ?? []
+    model?.messages[room] = before.filter { $0.send == .sending || $0.send == .failed }
     for message in page {
       switch message.result {
-      case .success(let message): put(room, row(message))
+      case .success(let message):
+        var row = row(message)
+        if before.contains(where: { $0.id == row.id && $0.send == .waiting }) { row.send = .waiting }
+        put(room, row)
       case .failure(let error): log.error("a message of a page didn't decode: \(String(describing: error), privacy: .public)")
       }
     }
@@ -327,6 +383,29 @@ final class Client {
     if UserDefaults.standard.bool(forKey: "openRoom") { model?.openRoom = room }
     #endif
     return true
+  }
+
+  // read again each time the list opens: the account's other devices change it
+  private func contacts() {
+    Task {
+      guard let model else { return }
+      guard let read: Contacts = await call("contacts") else {
+        if case .people(let rows, let requests, _) = model.contacts {
+          model.contacts = .people(rows, requests: requests, reached: false)
+        } else {
+          model.contacts = .people([], requests: 0, reached: false)
+        }
+        return
+      }
+      let rows = read.people.map {
+        ContactRow(
+          id: $0.key, name: $0.name.isEmpty ? String(localized: "Someone") : $0.name, look: Self.look($0.key),
+          status: $0.status, room: $0.room)
+      }
+      model.contacts = .people(
+        rows.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }, requests: read.requests,
+        reached: read.reached)
+    }
   }
 
   private func older(_ room: String) {
@@ -355,10 +434,13 @@ final class Client {
     guard let model else { return }
     let rows = rooms.map { room in
       let list = model.messages[room.id] ?? []
-      let last = list.last { $0.body != .locked }
+      let last = list.last { $0.body != .locked && $0.line == nil }
       return RoomRow(
-        id: room.id, name: room.name, look: Self.look(room.id), preview: last.map { Self.preview($0.body) } ?? .none,
-        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last?.at, muted: room.muted)
+        id: room.id, name: room.name, look: Self.look(room.id), org: room.org.map { OrgRow(id: $0.id, name: $0.name) },
+        host: room.org?.host, photo: room.photo.flatMap { Data(base64Encoded: $0) },
+        preview: last.map { Self.preview($0.body) } ?? .none,
+        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last { $0.line == nil }?.at, muted: room.muted,
+        standing: Self.standings[room.standing ?? ""] ?? .member)
     }
     model.rooms = rows.isEmpty ? .empty : .rooms(rows.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) })
   }
@@ -377,14 +459,15 @@ final class Client {
       } catch {
         log.error("a message event didn't decode: \(String(describing: error), privacy: .public)")
       }
-    case "deleted":
-      guard let deleted = value as? [String: String], let room = deleted["room"], let id = deleted["id"],
-        var row = model?.messages[room]?.first(where: { $0.id == id })
-      else { return }
-      row.body = .deleted
-      row.media = nil
-      put(room, row)
-      showRooms()
+    case "changed":
+      // a burst of reactions or votes is read back once
+      guard let room = (value as? [String: String])?["room"], changing.insert(room).inserted else { return }
+      Task {
+        try? await Task.sleep(for: .milliseconds(300))
+        changing.remove(room)
+        _ = await list()
+        _ = await load(room)
+      }
     default:
       let message = (value as? [String: Any])?["message"] as? String ?? name
       log.error("worklet: \(message, privacy: .public)")
@@ -447,6 +530,55 @@ final class Client {
     }
   }
 
+  // shown at once, then the page as the worklet reads it back, or as it was when the worklet refused it
+  private func change(_ room: String, _ row: MessageRow, _ method: String, _ params: [String: Any], _ shown: (inout MessageRow) -> Void) {
+    var now = row
+    shown(&now)
+    put(room, now)
+    Task {
+      do {
+        let result: Held = try await busy { try await self.worklet().call(method, params.merging(["room": room, "message": row.id]) { a, _ in a }) }
+        if result.held { allHeld(room) }
+      } catch {
+        log.error("\(method, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        WKInterfaceDevice.current().play(.failure)
+      }
+      _ = await load(room)
+    }
+  }
+
+  private func react(_ room: String, _ row: MessageRow, _ emoji: String, _ on: Bool) {
+    change(room, row, "react", ["emoji": emoji, "on": on]) { row in
+      if let i = row.reactions.firstIndex(where: { $0.emoji == emoji }) {
+        row.reactions[i].count += on ? 1 : -1
+        row.reactions[i].mine = on
+        if row.reactions[i].count <= 0 { row.reactions.remove(at: i) }
+      } else if on {
+        row.reactions.append(ReactionRow(emoji: emoji, count: 1, mine: true))
+      }
+    }
+  }
+
+  private func edit(_ room: String, _ row: MessageRow, _ text: String) {
+    change(room, row, "edit", ["text": text]) { row in
+      row.body = .text(text)
+      row.edited = true
+    }
+  }
+
+  // one answer, or with many allowed, the person's others and this one in or out
+  private func vote(_ room: String, _ row: MessageRow, _ option: Int) {
+    guard let poll = row.poll else { return }
+    let chosen = poll.multiple ? (poll.mine.contains(option) ? poll.mine.filter { $0 != option } : (poll.mine + [option]).sorted()) : [option]
+    change(room, row, "vote", ["choices": chosen]) { row in
+      guard var poll = row.poll else { return }
+      for i in poll.mine where poll.counts.indices.contains(i) { poll.counts[i] -= 1 }
+      for i in chosen where poll.counts.indices.contains(i) { poll.counts[i] += 1 }
+      poll.mine = chosen
+      row.poll = poll
+    }
+  }
+
   // A blind peer holds the room's writer to its end: every message written before it too
   private func allHeld(_ room: String) {
     guard var list = model?.messages[room] else { return }
@@ -462,10 +594,14 @@ final class Client {
       return
     }
     Task {
-      do {
-        try await busy { try await self.worklet().call("setGateways", map) }
-      } catch {
-        log.error("setGateways: \(error.localizedDescription, privacy: .public)")
+      await busy {
+        do {
+          try await self.worklet().call("setGateways", map)
+        } catch {
+          self.log.error("setGateways: \(error.localizedDescription, privacy: .public)")
+        }
+        // the map is kept before its rooms are moved: the names are read even when moving one failed
+        if self.answered, self.model?.phase == .linked { _ = await self.list() }
       }
     }
   }
@@ -474,7 +610,9 @@ final class Client {
     rooms = []
     limits = [:]
     model?.messages = [:]
+    model?.orgs = []
     model?.rooms = .loading
+    model?.contacts = .loading
     Task {
       do {
         try await busy { try await self.worklet().call("erase") }
@@ -554,7 +692,7 @@ final class Client {
   }
 
   func open(room: String) {
-    guard let model, model.phase == .linked else { return }
+    guard let model, answered, model.phase == .linked else { return }
     model.openRoom = room
   }
 
@@ -576,105 +714,15 @@ final class Client {
 
   private struct State: Decodable { let linked: Bool }
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
-  private struct Room: Decodable { let id, name: String; let muted: Bool }
+  private struct Org: Decodable { let id, name: String; let host: String? }
+  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org?; let photo, standing: String? }
+  private struct Contact: Decodable { let key, name: String; let status, room: String? }
+  private struct Contacts: Decodable { let people: [Contact]; let requests: Int; let reached: Bool }
+  private struct Joined: Decodable { let joined: [String]; let ended: String }
   private struct Sent: Decodable { let id: String; let held: Bool }
   private struct Held: Decodable { let held: Bool }
   private struct File: Decodable { let data: String }
   private struct Heard: Decodable { let room: String; let message: Message }
 
-  private struct Message: Decodable {
-    let id, author, tag, kind: String
-    let at: Double
-    let name, text: String?
-    let mine, locked: Bool
-    let files: [Attachment]?
-    let voice: Voice?
-  }
-
-  private struct Voice: Decodable {
-    let duration: Int?
-    let waveform: [Int]
-    let bytes: UInt64
-    let state: String
-  }
-
-  private static let voiceStates: [String: VoiceRow.State] = ["ready": .ready, "tooLong": .tooLong, "tooBig": .tooBig]
-
-  // one message that doesn't decode is logged and skipped, not the room blanked
-  private struct Decoded<T: Decodable>: Decodable {
-    let result: Result<T, Error>
-    init(from decoder: Decoder) throws { result = Result { try T(from: decoder) } }
-  }
-
-  // Each field on its own: one odd field doesn't hide the message
-  private struct Attachment: Decodable {
-    let index: Int?
-    let name, type, preview: String?
-    let size: Int64?
-    let width, height: Int?
-    let fetchable: Bool
-
-    private enum CodingKeys: String, CodingKey { case index, name, type, preview, size, width, height, fetchable }
-
-    init(from decoder: Decoder) throws {
-      let c = try decoder.container(keyedBy: CodingKeys.self)
-      index = try? c.decode(Int.self, forKey: .index)
-      name = try? c.decode(String.self, forKey: .name)
-      type = try? c.decode(String.self, forKey: .type)
-      preview = try? c.decode(String.self, forKey: .preview)
-      size = try? c.decode(Int64.self, forKey: .size)
-      width = try? c.decode(Int.self, forKey: .width)
-      height = try? c.decode(Int.self, forKey: .height)
-      fetchable = (try? c.decode(Bool.self, forKey: .fetchable)) ?? false
-    }
-  }
-
   private static let me = Person(name: "", tag: "", look: 0)
-
-  private func row(_ m: Message) -> MessageRow {
-    let author = Person(name: m.name ?? String(localized: "Someone"), tag: "#" + m.tag, look: Self.look(m.author))
-    var row = MessageRow(id: m.id, author: author, mine: m.mine, at: Date(timeIntervalSince1970: m.at / 1000), body: .locked)
-    if m.locked { return row }
-    let files = m.files ?? []
-    let photos = files.enumerated().filter { $0.element.type?.hasPrefix("image/") == true }
-    if m.kind == "voice" {
-      row.body = .voice(length: m.voice?.duration.map { When.clock(ms: $0) } ?? "")
-      row.media = m.voice.map {
-        .voice(VoiceRow(duration: $0.duration, waveform: $0.waveform, bytes: $0.bytes, state: Self.voiceStates[$0.state] ?? .incomplete))
-      }
-    } else if !photos.isEmpty {
-      row.body = .photo(count: photos.count)
-      row.media = .photos(
-        photos.map { place, file in
-          PhotoRow(
-            index: file.index ?? place, name: file.name ?? "", size: file.size, width: file.width, height: file.height,
-            preview: file.preview.flatMap(WatchImage.dataURL), fetchable: file.fetchable)
-        })
-    } else if let file = files.first {
-      row.body = .file(name: file.name ?? "", size: file.size.map(When.size) ?? "")
-    } else {
-      row.body = .text(m.text ?? "")
-    }
-    return row
-  }
-
-  private static func look(_ id: String) -> Int {
-    id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 5
-  }
-
-  private static func preview(_ body: Body) -> Preview {
-    switch body {
-    case .text(let s):
-      if case .block(let code, _) = MessageText.runs(s).first { return .code(code.components(separatedBy: "\n").first ?? code) }
-      return .text(s)
-    case .photo: return .photo
-    case .video: return .video
-    case .file(let name, _): return .file(name)
-    case .voice: return .voice
-    case .videoMessage: return .videoMessage
-    case .sticker: return .sticker
-    case .deleted: return .deleted
-    case .locked: return .none
-    }
-  }
 }

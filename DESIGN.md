@@ -14,8 +14,15 @@ relay ([capy-watch-gateway](https://github.com/ciranda-dev/capy-watch-gateway)) 
 peers that keep the rooms, to the words device while linking, and to members online when it is told to look for them.
 
 **A gateway for each organization.** The build names one gateway (`CapyRelayURL`) and its blind peers; the link and
-every room go through it until the app is given a map, `setGateways { orgs: [{ gateway, blindPeers, rooms }] }`, each
-room named by its discovery key in hex. A room an organization names then goes through that organization's gateway
+every room go through it until the app is given a map,
+`setGateways { orgs: [{ id, name, gateway, blindPeers, rooms, hosts }], others: [{ id, name, rooms, hosts }] }` (`lib/gateways.js`),
+each room named by its discovery key in hex. `others` are the organizations with no gateway of their own: their rooms
+stay on the build's, and a build from before them reads the map without them. An organization's `id` and `name` are
+what the room list, a room and its notifications show it by (`rooms` gives each room's `org`, `orgs` lists them, the
+notification's worklet reads the kept map); an iPhone that names none leaves its rooms unlabelled. `hosts`
+(`{ [room]: hostName }`, each one of its `rooms`) are the rooms another organization shares with it: they go with its
+rooms and are labelled with the host's name. A room an organization in `orgs` names goes through that
+organization's gateway
 (and its blind peers, or the build's when it names none), each gateway on a session of its own (`lib/network.js`), and
 a room no organization names stays on the build's. The map is kept in `gateways.json`; when it changes, a room that
 moves is filed on its new gateway's session and the session it left is made again without it, as blind-peering can't
@@ -23,17 +30,23 @@ drop a core, and a gateway with no room left is closed. Each gateway takes the p
 
 **The iPhone.** The watch is the companion of Capy on the iPhone (`dev.ciranda.capy`) and runs without it
 (`WKRunsIndependentlyOfCompanionApp`): with no iPhone app it links with the code it shows, as before. Over
-WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret }`, a
+WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret, again }`, a
 code it chose and already typed into its own link, and the watch, not linked, starts its link with it
-(`startLink { nameplate, secret }`); and an application context `{ gateways }`, the JSON of the `setGateways` map,
-which the watch applies whenever it changes and again after an erase.
+(`startLink { nameplate, secret }`). With `again: "1"` the code is for a watch already linked (`linkAgain`): it runs the
+same link with the device key and the account key it kept, the account's device (capy-worker's
+`watch-link-start { again: true }`) asks nobody, since the key proven in Noise is the one the watch's lineage attests,
+and adds it to the rooms it isn't in. The iPhone does that by itself at its start and each time its rooms grow, so a
+room joined after the link reaches the watch once both are in reach. It also sends an application context
+`{ gateways }`, the JSON of the `setGateways` map, which the watch applies whenever it changes and again after an erase.
 
 | piece                | where                              | what                                                                                                       |
 | -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `index.js`           | capy-watch                         | `Watch`: the store, the link, the rooms, which gateway each room goes through, `watch.json`                |
 | `lib/network.js`     | capy-watch                         | one gateway's session: the relayed DHT, Hyperswarm and the blind peers' client, made again when it ends    |
+| `lib/gateways.js`    | capy-watch                         | the iPhone's map, checked whole: each organization's gateway, name and rooms                               |
 | `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                          |
 | `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written |
+| `lib/contacts.js`    | capy-watch                         | the account's contacts, contact requests and direct rooms, read from its devices' writers                  |
 | `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                        |
 | `lightwriters.js`    | capy-worker main                   | every member's device wakes the watch's writer in its room's Autobase                                      |
 | `@ciranda/dht-relay` | `ciranda-dev/hyperswarm-dht-relay` | what a relayed client needs that dht-relay 0.4.3 lacks (below)                                             |
@@ -117,9 +130,24 @@ nobody wakes. "Sent" is a blind peer holding every block of it (`room.held()`, w
 and answers as `held`): a watch can be suspended at any moment, and what only it holds reaches nobody until it runs
 again. The prekey turns over once a day while the app runs, sending or not, and a failed turn tries again.
 
+**Contacts.** The watch reads the account's own records as it reads a room's: each device's writer of the account
+(the first is the account's key, the others come from its `@capy/set-device` records), raw, through the blind peers
+that keep the account, opened with the welcome's account encryption key. It takes what capy-worker's account apply
+takes, contacts and offers signed by the account's identity and the newest of each winning: `@capy/set-contact` (the mutual
+ones are listed, by their nickname, else the name kept with them, else the one a room of the watch shows, else the
+one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new`, from someone not blocked, are counted)
+and `@capy/add-room` from any of its writers (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
+member is them; a status is their newest profile's in the rooms the watch reads. What it read, and how far into
+each writer, is kept in `watch.json`, so each read starts where the last one ended. It writes nothing to the
+account: the watch isn't one of its writers, and answering a request or starting a direct room takes a device of the
+identity (capy-worker's `contactpost.js` delivers them), so the list says to do those on the iPhone. As in its rooms,
+a revoked or removed device's records still count. It needs capy-worker 1.4.0's records (`saved`, `mutual` and the
+rest of `@capy/contact`), on the account's devices and in its own build: without them nobody is mutual, and the
+list is empty.
+
 **Keys.** In the proof, `watch.json` (0600, written whole through a temporary file, one write at a time): the device
 key pair, the lineage, the rooms' keys, the writers let in after the link, the other devices' newest prekeys, its own
-prekeys' private halves. On a watch the same file, in the App Group's container (below).
+prekeys' private halves, and the contacts read from the account (`contacts`). On a watch the same file, in the App Group's container (below).
 
 **The relay's session.** The relay ends a session it hasn't heard from in 60 s, as when watchOS suspends the app.
 Everything over it goes with it, so the watch makes a new one 5 s later, or at once when the app comes back
@@ -193,26 +221,48 @@ It checks, for every block it shows: Hypercore's signature and Merkle proof (eve
 the block is in a writer of the room it knows (the link's, or one a signed `add-writer` named) and for which identity;
 that the record is a message by capy-worker's own `record.message`; that the identity signed it
 (`identity.signable.sealed`, keet-identity-key's chain down to the person's words); that its box opens with a copy
-sealed to this watch; that a prekey it wraps to is signed by its writer's identity; that a delete is signed by the
-message's author (a delete read before its message counts only once the message shows the same author).
+sealed to this watch; that a prekey it wraps to is signed by its writer's identity.
 
-What only apply decides, which it doesn't see:
+**What apply decides, read from the writers** (`lib/records.js`). Besides its messages, the watch reads every block
+of each writer once (`room._scan`, 32 blocks a request, after a page's newest) for the records apply takes, each held
+to capy-worker's own shape check (`checks.record`, `trust.isBanRecord`, `actions.isReactionRecord`, `votes.shape`) and
+signature (`identity.signable`), from the writer apply would take it from (an owner's from the room's first writer, a
+claim from its own, a vote or a close from a writer of its voter). What it found is kept in a core of its own
+(`records/<room>`, sealed with the room's key) and the place it read each writer to in `watch.json`, so a start reads
+only what came since. Then apply's rules, in `roles.js`, `room-people.js`, `room-info.js`, `room-messages.js`,
+`room-edits.js` and `votes.js`, over the records in the order of the times they were signed at:
 
-- **Removals, bans and departures**: a writer removed from the room keeps a core; if it writes on, the watch shows
-  it, signed by its person, where the room shows nothing.
-- **Mutes and purges**: messages of someone muted (or purged) show on the watch.
-- **Roles**: a delete by the owner, an admin or a moderator; only an author's own delete hides a message. Role
-  changes, reports.
-- **Revoked lineages**: a device the person's account removed still signs validly; the room refuses it, the watch
-  doesn't (`@capy/revoke-device` isn't read).
-- **The room's order and first-id-wins**: it orders by the time each author put in the id, and takes the first copy
-  of an id it reads, newest first.
-- **Edits, reactions, pins, renames, the room's picture, calls, polls, files other than photos**: not read yet.
-- **Rooms made after the link, the account's mutes, its own removal**: not read yet (below).
+- **Revocations** (`@capy/revoke-device`): a lineage the account revoked signs nothing from the revocation's time on
+  (`lineage.js`'s `signerIn`): its messages and records are dropped, what it signed before stays. A revocation of this
+  watch's own lineage is its removal from the account: its rooms say so and it writes nothing more. A removed device's
+  writers (`@capy/remove-device` over the room's `@capy/claim-writer`s) are no writers from then on.
+- **Bans, mutes, purges and departures**: by the owner, or an admin over anyone who doesn't run the room
+  (`maysBan`); a banned or muted person's messages from then on are dropped, a purge drops theirs up to its time, a
+  departure theirs after it until a new `add-writer` lets them in again. Reactions and edits from someone muted or
+  banned then aren't taken. Nothing is wrapped to the banned, the gone or a removed device (`keybox.js`'s targets).
+- **Roles** (`@capy/set-role`, `grants`): a delete by the owner, an admin or a moderator hides a message as its
+  author's own does; a rename or a new picture counts only from the owner or an admin, each a line in the room.
+- **Edits**: only its author's, newest by `n`, then time, then the box's hash; opened as a message is, from the copy
+  of its secret in the editor's keys core, and shown as edited. **Reactions**: the newest of each person and emoji, 20
+  a writer a message. **Pins**: the newest of each message. **Polls**: the votes of the people in the room when it
+  came, one counted version each, and its first close by its author or who runs the room that lists only counted votes
+  (`votes.ballotView`).
+- **Its own standing**: banned, gone or removed from the account, a room says the person was removed and the watch
+  sends, reacts, edits and votes no more; muted, that they're muted. The watch writes reactions, edits of its own text
+  messages and votes as the person, as the desktop does (`room-meetings.js`'s `_sign`).
+- **Notifications**: the room's refusals as last read (who is banned, muted or gone, the revoked lineages, the removed
+  writers) are kept in `watch.json`, and a push from any of them shows only its room.
 
-In a room the person owns, moderation is theirs; the gaps matter in rooms others run. Ways to close them, none built:
-read the signed records that carry them (bans, mutes, roles, revocations) from the writers and apply those few rules
-as capy-worker does, or read the indexed view for the part that is indexed and the writers for the tip after it.
+What it still can't do as apply does:
+
+- **The room's order**: the time a record says it was signed at stands in for apply's order, so a record signed
+  with an earlier time than it was written at (by a device revoked since, someone banned or muted since, or a demoted
+  admin) counts as of that time. The first copy of an id it reads, newest first, wins.
+- **What it reads first**: a room's first page waits for every writer to be read whole, once; a writer no peer has
+  is read on the next page.
+- **Calls, reports, a removed device without a claim, the account's own mutes of rooms, a secure room's settings**:
+  not read (the watch reads no secure room).
+- **A room made after the link** comes when the iPhone links the watch again (above), not by itself.
 
 ## What the relay and the blind peers learn
 
@@ -238,10 +288,11 @@ The watch's side of capy-worker is on its main (`watchchannel.js`, `watchlink.js
    of a writer names the same keys core): one request more per writer. Reading back for it instead read every block
    of a writer whose only prekey came before its messages (the first measured set: 217 blocks for the newest 50 of
    200, 1,019 of 1,000), now fixed.
-2. Rooms after the link: the welcome has the account's key and encryption key, so the watch can read the account's
-   writers as it reads a room's (its `add-room` records carry each room's invite) and join a new room through
-   blind-pairing with any member online (above); renames, the account's mutes, the watch's own removal from there
-   too.
+2. Rooms after the link with no iPhone: the welcome has the account's key and encryption key, so the watch can read
+   the account's writers as it reads a room's (its `add-room` records carry each room's invite) and join a new room
+   through blind-pairing with any member online (above); renames, the account's mutes, the watch's own removal from
+   there too. Today they come only when its iPhone links it again; the watch reads the account's writers for its
+   contacts only (above).
 
 ## The app
 
@@ -250,7 +301,7 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
 - **The worklet** (`app/worklet.js`): capy-watch through bare-kit-swift, on a thread of its own, as `bare-watchos` runs
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
-  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `cancelLink`, `rooms`, `page`, `file`,
+  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `linkAgain`, `cancelLink`, `rooms`, `orgs`, `contacts`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
   `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.

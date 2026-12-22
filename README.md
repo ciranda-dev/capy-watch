@@ -9,8 +9,11 @@
 
 ## Why Capy on a watch
 
-- **A device of your own account.** The watch links to your Capy account with a short code you type on the device that keeps your 24 words, and reads your rooms and their messages, photos and voice messages.
+- **A device of your own account.** The watch links to your Capy account with a short code you type on the device that keeps your 24 words, and reads your rooms as your other devices show them: messages, edits, reactions, pins, polls, photos, files and voice messages, the room's name and picture, and who was banned, muted or removed, and your contacts. You react, vote and edit your own messages from it too.
 - **No iPhone needed.** It reaches the peer-to-peer network by itself, through a relay over HTTP that never holds its keys: Noise runs end to end and the relay forwards ciphertext. With Capy on your iPhone, it links without a code to type and reaches each organization's rooms through that organization's gateway.
+- **Straight to your rooms.** Once linked, it opens on your rooms, each with its organization's name, and rooms you join later on another device come to the watch too.
+- **Who is free.** Each sender's status under their name, until it clears.
+- **Your contacts.** Your contacts are listed on the watch; start a chat or answer a request on your iPhone.
 - **Peer to peer like the rest of Capy.** It reads each room from the blind peers that keep it and writes as a light writer that your other devices take in. [`DESIGN.md`](DESIGN.md) says how, what it checks and what it can't.
 
 All of it is JavaScript running in [Bare](https://github.com/holepunchto/bare) with QuickJS-NG on watchOS; Swift is only
@@ -21,7 +24,7 @@ media (the microphone, Opus, WebP).
 
 | System              | Version | Status |
 | ------------------- | ------- | ------ |
-| watchOS 10 or later | 0.1.1   | Beta   |
+| watchOS 10 or later | 0.1.2   | Beta   |
 
 ## Install
 
@@ -53,7 +56,7 @@ BARE_WATCHOS=../bare-watchos ./build.sh
 It links that checkout's Bare Kit (QuickJS-NG) and takes its watchOS prebuilds, builds the other addons the worklets
 load, links them and packs the worklets (`app/worklet.bundle`, `app/notification.bundle`), generates the Xcode project
 and builds the app for the watchOS simulator and, unsigned, for watchOS devices. After a change to the JavaScript,
-`./build.sh bundle app`.
+`./build.sh bundle app`; after a dependency changes, `./build.sh bundle`, `npm run notices`, then `./build.sh app`.
 
 The relay and the blind peers are build settings: `CAPY_RELAY_URL` (https in a release; a Debug build names
 `http://127.0.0.1:49443`) and `CAPY_BLIND_PEERS`, comma separated:
@@ -68,7 +71,7 @@ BARE_KIT_LOCAL=1 xcodebuild -project app/CapyWatch.xcodeproj -scheme CapyWatch -
 
 To run it in the simulator against people on this Mac, start `node tools/member.js`, then
 `./build.sh run` with `RUN_ARGS='-blindPeers <the key it printed> -autoLink 1 -openRoom 1'` and type the code the watch
-shows into `member.js`: the watch opens the room with Ana's message, photo and voice message. To run it on a watch, add your own `DEVELOPMENT_TEAM` to the settings in `app/project.yml`.
+shows into `member.js`: the watch opens the room with Ana's message, photo and voice message, then her pin, edit, reaction, poll, file and the room's new name and picture. To run it on a watch, add your own `DEVELOPMENT_TEAM` to the settings in `app/project.yml`.
 
 ## Test
 
@@ -79,7 +82,8 @@ npm run lint
 ```
 
 The tests run the watch against a local testnet with a real blind peer and people's devices as
-[capy-worker](https://github.com/ciranda-dev/capy-worker) runs them.
+[capy-worker](https://github.com/ciranda-dev/capy-worker) runs them. `./build.sh test` runs the app's Swift tests
+(`app/Tests`) in the watchOS simulator.
 
 ## Layout
 

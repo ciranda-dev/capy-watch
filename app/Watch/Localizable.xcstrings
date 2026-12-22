@@ -155,6 +155,106 @@
         }
       }
     },
+    "%lld contact requests": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld contact request"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld contact requests"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pedido de contato"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pedidos de contato"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitud de contacto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitudes de contacto"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا طلبات اتصال"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "طلب اتصال واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "طلبا اتصال"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلبات اتصال"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلب اتصال"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلب اتصال"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld rooms": {
       "localizations": {
         "en": {
@@ -695,6 +795,28 @@
         }
       }
     },
+    "%lld votes": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld votos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld votos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld أصوات"
+          }
+        }
+      }
+    },
     "A code is good for 10 minutes. Nothing was linked.": {
       "localizations": {
         "pt-BR": {
@@ -757,6 +879,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "تم القبول"
+          }
+        }
+      }
+    },
+    "Add contacts on your iPhone. They show here once they say yes.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione contatos no seu iPhone. Eles aparecem aqui quando aceitarem."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade contactos en tu iPhone. Aparecen aquí cuando acepten."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف جهات اتصال على iPhone. تظهر هنا بعد أن يوافقوا."
           }
         }
       }
@@ -883,24 +1027,24 @@
         }
       }
     },
-    "Bare, Holepunch, Apache License 2.0; QuickJS-NG, MIT License.": {
+    "Answer them on your iPhone": {
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bare, Holepunch, licença Apache 2.0; QuickJS-NG, licença MIT."
+            "value": "Responda no seu iPhone"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bare, Holepunch, licencia Apache 2.0; QuickJS-NG, licencia MIT."
+            "value": "Respóndelas en tu iPhone"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bare من Holepunch، برخصة Apache 2.0؛ وQuickJS-NG برخصة MIT."
+            "value": "أجب عنها على iPhone"
           }
         }
       }
@@ -1103,6 +1247,28 @@
         }
       }
     },
+    "Capy is open-source software under the AGPL-3.0-only. The source code of this version is at %@.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Capy é software de código aberto sob a AGPL-3.0-only. O código-fonte desta versão está em %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy es software de código abierto bajo la AGPL-3.0-only. El código fuente de esta versión está en %@."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy برنامج مفتوح المصدر بموجب رخصة AGPL-3.0-only. الشيفرة المصدرية لهذا الإصدار موجودة في %@."
+          }
+        }
+      }
+    },
     "Capy's gateway and Apple's push only ever carry them sealed. Nothing of what you read or write is kept anywhere but on your devices.": {
       "localizations": {
         "pt-BR": {
@@ -1253,6 +1419,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "الرمز مطابق"
+          }
+        }
+      }
+    },
+    "Contacts": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contatos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contactos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جهات الاتصال"
           }
         }
       }
@@ -1499,24 +1687,46 @@
         }
       }
     },
-    "Figtree, JetBrains Mono and Noto Sans Arabic, SIL Open Font License 1.1.": {
+    "Edit": {
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Figtree, JetBrains Mono e Noto Sans Arabic, SIL Open Font License 1.1."
+            "value": "Editar"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Figtree, JetBrains Mono y Noto Sans Arabic, SIL Open Font License 1.1."
+            "value": "Editar"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Figtree وJetBrains Mono وNoto Sans Arabic، رخصة SIL Open Font License 1.1."
+            "value": "تعديل"
+          }
+        }
+      }
+    },
+    "Edited": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معدّلة"
           }
         }
       }
@@ -1895,6 +2105,28 @@
         }
       }
     },
+    "No contacts yet": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum contato ainda"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay contactos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا جهات اتصال بعد"
+          }
+        }
+      }
+    },
     "No device connected to you has it yet": {
       "localizations": {
         "pt-BR": {
@@ -1935,6 +2167,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا رسائل بعد"
+          }
+        }
+      }
+    },
+    "No one by that name": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém com esse nome"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie con ese nombre"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا أحد بهذا الاسم"
+          }
+        }
+      }
+    },
+    "No rooms on this watch": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma sala neste relógio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna sala en este reloj"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا غرف على هذه الساعة"
           }
         }
       }
@@ -2203,6 +2479,50 @@
         }
       }
     },
+    "Open-source licenses": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenças de código aberto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licencias de código abierto"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تراخيص البرمجيات مفتوحة المصدر"
+          }
+        }
+      }
+    },
+    "Opening your contacts…": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrindo seus contatos…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo tus contactos…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فتح جهات اتصالك…"
+          }
+        }
+      }
+    },
     "Opening your rooms…": {
       "localizations": {
         "pt-BR": {
@@ -2291,6 +2611,28 @@
         }
       }
     },
+    "Personal": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pessoal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شخصية"
+          }
+        }
+      }
+    },
     "Photo": {
       "localizations": {
         "pt-BR": {
@@ -2309,6 +2651,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "صورة"
+          }
+        }
+      }
+    },
+    "Pinned message": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagem fixada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensaje fijado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رسالة مثبتة"
+          }
+        }
+      }
+    },
+    "Pinned: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixada: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijado: %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبتة: %@"
           }
         }
       }
@@ -2353,6 +2739,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "تشغيل الرسالة الصوتية"
+          }
+        }
+      }
+    },
+    "Poll closed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enquete encerrada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encuesta cerrada"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُغلق الاستطلاع"
           }
         }
       }
@@ -2577,6 +2985,50 @@
         }
       }
     },
+    "Room of %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sala de %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sala de %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غرفة %@"
+          }
+        }
+      }
+    },
+    "Room of %@, shared with %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sala de %1$@, compartilhada com %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sala de %1$@, compartida con %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غرفة %1$@، مشتركة مع %2$@"
+          }
+        }
+      }
+    },
     "Rooms": {
       "localizations": {
         "pt-BR": {
@@ -2595,6 +3047,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "الغرف"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بحث"
           }
         }
       }
@@ -2837,6 +3333,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "حدث خطأ بين الجهازين: ابدأ من جديد"
+          }
+        }
+      }
+    },
+    "Start this chat on your iPhone": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comece esta conversa no seu iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza este chat en tu iPhone"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابدأ هذه المحادثة على iPhone"
           }
         }
       }
@@ -3875,6 +4393,50 @@
         }
       }
     },
+    "You’re muted in this room": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi silenciado nesta sala"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te silenciaron en esta sala"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم كتمك في هذه الغرفة"
+          }
+        }
+      }
+    },
+    "You’re no longer in this room": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você não está mais nesta sala"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no estás en esta sala"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تعد في هذه الغرفة"
+          }
+        }
+      }
+    },
     "left": {
       "localizations": {
         "pt-BR": {
@@ -3893,28 +4455,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "متبقية"
-          }
-        }
-      }
-    },
-    "libwebp, Google, BSD 3-Clause License.": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "libwebp, Google, licença BSD de 3 cláusulas."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "libwebp, Google, licencia BSD de 3 cláusulas."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "libwebp من Google، برخصة BSD ذات البنود الثلاثة."
           }
         }
       }

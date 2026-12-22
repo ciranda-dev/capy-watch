@@ -98,7 +98,15 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   t.alike(pushed.pop(), [net.relay, token, [topic]])
 
   const { result: rooms } = await watch.call('rooms')
-  t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1 }])
+  t.alike(rooms, [
+    { id: roomId, name: 'Design', photo: null, standing: 'in', muted: false, members: 1, org: null }
+  ])
+  t.alike((await watch.call('orgs')).result, [], 'no organization before the iPhone’s map')
+  t.alike(
+    (await watch.call('contacts')).result,
+    { people: [], requests: 0, reached: true },
+    'no contacts yet, read from the account'
+  )
   const anaRoom = ana.account._room(roomId)
   const writer = watch.server.watch.room(roomId).writer.key
   await until(() => anaRoom.base.view.get('@capy/prekeys', { writer }), 'Ana takes its prekey')
@@ -141,9 +149,27 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const own = await startRelay(net)
   t.teardown(() => own.close())
   const discoveryKey = b4a.toString(watch.server.watch.room(roomId).discoveryKey, 'hex')
-  const gateways = { orgs: [{ gateway: own.relay, blindPeers: [], rooms: [discoveryKey] }] }
+  const acme = { id: 'acme', name: 'Acme' }
+  const gateways = {
+    orgs: [
+      {
+        ...acme,
+        gateway: own.relay,
+        blindPeers: [],
+        rooms: [discoveryKey],
+        hosts: { [discoveryKey]: 'Globex' }
+      }
+    ],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [] }]
+  }
   pushed.length = 0
   t.alike((await watch.call('setGateways', gateways)).result, {})
+  t.alike(
+    (await watch.call('rooms')).result[0].org,
+    { ...acme, host: 'Globex' },
+    'a room shared with its organization, named by its host'
+  )
+  t.alike((await watch.call('orgs')).result, [acme, { id: 'beta', name: 'Beta Studio' }])
   await until(() => pushed.length === 2, 'each gateway told')
   t.alike(
     pushed.splice(0).sort(),
@@ -170,6 +196,20 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   )
 
   t.alike((await watch.call('reconnect')).result, {}, 'nothing to do while its session lives')
+  const later = await ana.account.addRoom('Later', { at: Date.now() })
+  const second = { nameplate: '4821', secret: 'QK7M3X' }
+  t.is((await watch.call('startLink', second)).error, 'Already linked')
+  pushed.length = 0
+  ana.account.createWatchLink(second, { again: true })
+  t.alike(
+    (await watch.call('linkAgain', second)).result,
+    { joined: [later], ended: 'linked' },
+    'linked again by its iPhone: the room joined since'
+  )
+  await until(() => pushed.length > 0, 'its topic told')
+  t.is(pushed.pop()[2].length, 2)
+  t.is((await watch.call('rooms')).result.length, 2)
+
   t.alike((await watch.call('erase')).result, {})
   t.alike((await watch.call('state')).result, { linked: false })
   t.alike(pushed.pop(), [net.relay, token, []], 'no topics once erased')

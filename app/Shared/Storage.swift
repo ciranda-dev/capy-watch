@@ -34,4 +34,9 @@ enum Storage {
     }
     return folder
   }
+
+  // the worklet's watch.json: written once a link is kept, gone with an erase
+  static func linked(in folder: URL) -> Bool {
+    FileManager.default.fileExists(atPath: folder.appendingPathComponent("watch.json").path)
+  }
 }

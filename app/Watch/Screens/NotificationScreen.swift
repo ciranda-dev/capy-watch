@@ -6,6 +6,8 @@ struct NotificationScreen: View {
   let title: String
   let text: String
   let opened: Bool
+  var org: OrgRow? = nil
+  var sharedWith: String? = nil
   @Environment(\.theme) private var theme
 
   var body: some View {
@@ -16,6 +18,7 @@ struct NotificationScreen: View {
         Text(verbatim: "Capy").font(Type.metaStrong).foregroundStyle(p.text4)
       }
       Text(verbatim: title).font(Type.heading).foregroundStyle(p.text).lineLimit(2)
+      if let org { OrgTag(name: org.name, sharedWith: sharedWith) }
       if opened {
         MessageBody(text: text, mine: false)
           .privacySensitive()
@@ -46,9 +49,11 @@ final class RoomMessageNotificationController: WKUserNotificationHostingControll
   private var title = ""
   private var text = ""
   private var opened = false
+  private var org: OrgRow?
+  private var sharedWith: String?
 
   override var body: NotificationScreen {
-    NotificationScreen(title: title, text: text, opened: opened)
+    NotificationScreen(title: title, text: text, opened: opened, org: org, sharedWith: sharedWith)
   }
 
   override func didReceive(_ notification: UNNotification) {
@@ -56,5 +61,7 @@ final class RoomMessageNotificationController: WKUserNotificationHostingControll
     title = content.title
     text = content.body
     opened = !content.body.isEmpty && content.userInfo["opened"] as? Bool != false
+    org = (content.userInfo["orgId"] as? String).map { OrgRow(id: $0, name: content.subtitle) }
+    sharedWith = content.userInfo["sharedWith"] as? String
   }
 }

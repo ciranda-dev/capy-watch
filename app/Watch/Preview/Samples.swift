@@ -6,11 +6,20 @@ enum Samples {
   static let now = Date()
   static func ago(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(-seconds) }
 
-  static let ana = Person(name: "Ana", tag: "#i1hp", look: 1)
+  static let ana = Person(name: "Ana", tag: "#i1hp", look: 1, status: "🍜 Lunch")
   static let bruno = Person(name: "Bruno", tag: "#7f2q", look: 3)
   static let me = Person(name: "You", tag: "#k9ma", look: 0)
 
   static let code = LinkCode(nameplate: "4821", secret: "QK7M3X")
+
+  static let contacts: [ContactRow] = [
+    ContactRow(id: "a", name: "Ana", look: 1, status: "🍜 Lunch", room: "ana"),
+    ContactRow(id: "b", name: "Bruno", look: 3, room: "bruno"),
+    ContactRow(id: "c", name: "Carla Mendes", look: 2, status: "🎧 Focusing"),
+    ContactRow(id: "d", name: "Davi", look: 4, room: "davi"),
+    ContactRow(id: "e", name: "Eva", look: 0),
+    ContactRow(id: "l", name: "Lu", look: 2, status: "🏖️ Away", room: "lu"),
+  ]
 
   static let rooms: [RoomRow] = [
     RoomRow(id: "design", name: "Design weekly", look: 0, preview: .text("Can we move the review to 15:00?"), previewBy: "Ana", at: ago(40), unread: 3, pinned: true),
@@ -21,6 +30,23 @@ enum Samples {
     RoomRow(id: "old", name: "2025 retro", look: 1, preview: .deleted, at: ago(400 * 86400)),
   ]
 
+  static let acme = OrgRow(id: "a1" + String(repeating: "0", count: 62), name: "Acme")
+  static let northwind = OrgRow(id: "08" + String(repeating: "0", count: 62), name: "Northwind Logistics do Brasil")
+  static let beta = OrgRow(id: "5e" + String(repeating: "0", count: 62), name: "Beta Studio")
+  static let lume = OrgRow(id: "07" + String(repeating: "0", count: 62), name: "Lume")
+  static let shared = RoomRow(
+    id: "launch", name: "launch-q1", look: 2, org: beta, host: "Orbit Labs", preview: .text("Final cut is up"),
+    previewBy: "Inês", at: ago(40 * 60), unread: 3)
+
+  static let orgRooms: [RoomRow] = [
+    rooms[0], rooms[2],
+    RoomRow(id: "general", name: "general", look: 1, org: acme, preview: .text("Standup moved to 10:30"), previewBy: "Bruno", at: ago(90), unread: 2),
+    RoomRow(id: "leadership", name: "leadership", look: 3, org: acme, preview: .voice, previewBy: "Ana", at: ago(5 * 3600)),
+    RoomRow(id: "dispatch", name: "Dispatch São Paulo", look: 2, org: northwind, preview: .text("Truck 14 left the depot"), previewBy: "Carla", at: ago(20 * 60), unread: 12),
+    RoomRow(id: "studio", name: "studio", look: 0, org: beta, preview: .text("Thanks, all good"), previewBy: "Eva", at: ago(27 * 3600)),
+    RoomRow(id: "clients", name: "clients", look: 4, org: beta, preview: .photo, at: ago(4 * 86400), muted: true),
+  ]
+
   static let messages: [MessageRow] = [
     MessageRow(id: "1", author: ana, mine: false, at: ago(26 * 3600), body: .text("Draft of the agenda is in Files.")),
     MessageRow(id: "2", author: ana, mine: false, at: ago(26 * 3600 - 60), body: .file(name: "agenda.pdf", size: "1.2 MB")),
@@ -29,6 +55,19 @@ enum Samples {
     MessageRow(id: "5", author: ana, mine: false, at: ago(120), body: .photo(count: 2)),
     MessageRow(id: "6", author: ana, mine: false, at: ago(40), body: .text("Can we move the review to 15:00?")),
     MessageRow(id: "7", author: me, mine: true, at: ago(5), body: .text("Works for me 👍"), send: .sending),
+  ]
+
+  static let records: [MessageRow] = [
+    MessageRow(id: "r0", author: ana, mine: false, at: ago(3600), body: .text(""), line: .renamed("Ana", room: "Design team")),
+    MessageRow(
+      id: "r1", author: ana, mine: false, at: ago(3000), body: .text("The review moved to 15:00"), pinned: ago(2900),
+      reactions: [ReactionRow(emoji: "👍", count: 2, mine: true), ReactionRow(emoji: "🎉", count: 1, mine: false)]),
+    MessageRow(id: "r2", author: ana, mine: false, at: ago(2400), body: .text("See you at 3 at the café"), edited: true),
+    MessageRow(
+      id: "r3", author: ana, mine: false, at: ago(1800), body: .text("Lunch after?"),
+      poll: PollRow(question: "Lunch after?", options: ["Pizza", "Sushi", "Salad"], counts: [1, 2, 0], mine: [1], mayVote: true, closed: false)),
+    MessageRow(id: "r4", author: ana, mine: false, at: ago(1200), body: .file(name: "Agenda.pdf", size: "PDF · 48 KB")),
+    MessageRow(id: "r5", author: me, mine: true, at: ago(60), body: .text("On my way"), edited: true, mayEdit: true),
   ]
 
   static let failed: [MessageRow] = messages.dropLast() + [
@@ -81,11 +120,45 @@ struct GalleryView: View {
     case "rooms-offline": RoomsScreen(state: .rooms(Samples.rooms), connection: .noNetwork)
     case "rooms-gateway": RoomsScreen(state: .rooms(Samples.rooms), connection: .gatewayUnreachable)
     case "rooms-empty": RoomsScreen(state: .empty)
+    case "rooms-orgs": RoomsScreen(state: .rooms(Samples.orgRooms))
+    case "rooms-orgs-long": RoomsScreen(state: .rooms(Array(Samples.orgRooms[4...6])))
+    case "rooms-org-empty":
+      RoomsScreen(state: .rooms(Array(Samples.orgRooms[1...3])), orgs: [Samples.acme, Samples.lume])
+    case "rooms-no-map":
+      RoomsScreen(state: .rooms(Samples.orgRooms.map { var row = $0; row.org = nil; return row }.sorted { $0.at! > $1.at! }))
+    case "rooms-shared":
+      RoomsScreen(state: .rooms([Samples.rooms[0], Samples.shared, Samples.orgRooms[5], Samples.orgRooms[6]]))
+    case "room-shared": RoomScreen(room: Samples.shared, messages: Array(Samples.messages[4...5]))
+    case "notification-shared":
+      NotificationScreen(
+        title: "launch-q1", text: "Inês: Final cut is up", opened: true,
+        org: OrgRow(id: Samples.beta.id, name: "Orbit Labs"), sharedWith: Samples.beta.name)
+    case "room-org": RoomScreen(room: Samples.orgRooms[2], messages: Array(Samples.messages[4...5]), firstUnread: "5")
+    case "room-org-long": RoomScreen(room: Samples.orgRooms[4], messages: Array(Samples.messages[4...5]))
+    case "notification-org":
+      NotificationScreen(title: "general", text: "Bruno: Standup moved to 10:30", opened: true, org: Samples.acme)
+    case "notification-org-long":
+      NotificationScreen(title: "Dispatch São Paulo", text: "Carla: Truck 14 left the depot", opened: true, org: Samples.northwind)
+    case "notification-org-locked": NotificationScreen(title: "general", text: "", opened: false, org: Samples.acme)
     case "room": RoomScreen(room: Samples.rooms[0], messages: Samples.messages, firstUnread: "5")
     case "room-failed": RoomScreen(room: Samples.rooms[0], messages: Samples.failed)
     case "room-new": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.messages[4...5]), firstUnread: "5")
     case "room-code": RoomScreen(room: Samples.rooms[1], messages: [Samples.messages[3]])
     case "room-empty": RoomScreen(room: Samples.rooms[4], messages: [])
+    case "contacts": ContactsScreen(state: .people(Samples.contacts, requests: 2, reached: true))
+    case "contacts-one-request": ContactsScreen(state: .people(Samples.contacts, requests: 1, reached: true))
+    case "contacts-search": ContactsScreen(state: .people(Samples.contacts, requests: 2, reached: true), query: "ca")
+    case "contacts-none-found": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: true), query: "zé")
+    case "contacts-phone": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: true), phoneOnly: Samples.contacts[2])
+    case "contacts-offline": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: false))
+    case "contacts-empty": ContactsScreen(state: .people([], requests: 0, reached: true))
+    case "contacts-loading": ContactsScreen(state: .loading)
+    case "room-records": RoomScreen(room: Samples.rooms[0], messages: Samples.records)
+    case "room-pin": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.records[1...2]))
+    case "room-poll": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.records[3...5]))
+    case "room-muted": RoomScreen(room: { var r = Samples.rooms[0]; r.standing = .muted; return r }(), messages: Array(Samples.records[3...4]))
+    case "room-removed": RoomScreen(room: { var r = Samples.rooms[0]; r.standing = .removed; return r }(), messages: Array(Samples.records[3...4]))
+    case "message-actions": MessageActions(message: Samples.records[5], onReact: { _, _ in }, onEdit: { _ in })
     case "settings": SettingsScreen(language: nil, version: "0.1.0 (1)", linked: true)
     case "language": LanguageScreen(language: .ptBR, onPick: { _ in })
     case "remove": RemoveWatchScreen(onRemove: {}, onCancel: {})

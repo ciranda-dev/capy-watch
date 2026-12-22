@@ -2,12 +2,13 @@ import Foundation
 import WatchConnectivity
 import os
 
-// Capy on the iPhone this watch is the companion of: a link's code, and the gateway of each organization's rooms
+// Capy on the iPhone this watch is the companion of: a link's code (again: for a watch already linked, to take the
+// rooms joined since), and the gateway of each organization's rooms
 @MainActor
 final class Phone: NSObject, WCSessionDelegate {
   static let shared = Phone()
 
-  var onLink: (LinkCode) -> Void = { _ in }
+  var onLink: (LinkCode, _ again: Bool) -> Void = { _, _ in }
   var onGateways: (String) -> Void = { _ in }
   private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "phone")
 
@@ -41,6 +42,7 @@ final class Phone: NSObject, WCSessionDelegate {
 
   private nonisolated func link(_ payload: [String: Any]) {
     guard let nameplate = payload["nameplate"] as? String, let secret = payload["secret"] as? String else { return }
-    Task { @MainActor in self.onLink(LinkCode(nameplate: nameplate, secret: secret)) }
+    let again = payload["again"] as? String == "1"
+    Task { @MainActor in self.onLink(LinkCode(nameplate: nameplate, secret: secret), again) }
   }
 }

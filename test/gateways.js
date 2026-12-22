@@ -2,7 +2,7 @@ const test = require('brittle')
 const path = require('path')
 const b4a = require('b4a')
 const Watch = require('..')
-const { gatewaysOf } = require('../lib/network')
+const { gatewaysOf, orgOf } = require('../lib/gateways')
 const { startNet, startRelay, device, synced, until } = require('./helpers/net')
 
 const fetch = globalThis.fetch || require('bare-fetch')
@@ -42,11 +42,16 @@ test(
     const topic = (id) => b4a.toString(watch.room(id).discoveryKey, 'hex')
     await watch.setGateways({
       orgs: [
-        { gateway: acme.relay, blindPeers: [], rooms: [topic(ids.Design)] },
+        {
+          gateway: acme.relay,
+          blindPeers: [],
+          rooms: [topic(ids.Design)],
+          hosts: { [topic(ids.Design)]: 'Globex' }
+        },
         { gateway: globex.relay, blindPeers: [net.blindPeer], rooms: [topic(ids.Sales)] }
       ]
     })
-    t.is(watch.relayOf(ids.Design), acme.relay, 'Acme’s room through Acme’s gateway')
+    t.is(watch.relayOf(ids.Design), acme.relay, 'a room shared with Acme through Acme’s gateway')
     t.is(watch.relayOf(ids.Sales), globex.relay, 'Globex’s room through Globex’s gateway')
     t.is(watch.relayOf(ids.Notes), build.relay, 'a room of no organization through the build’s')
     t.is(watch.networks.size, 3, 'one session for each gateway')
@@ -64,6 +69,14 @@ test(
     for (const [name, id] of Object.entries(ids)) {
       const [newest] = await watch.room(id).page({ limit: 1 })
       t.is(newest.text, 'In ' + name, name + ' read')
+    }
+
+    for (const name of ['Design', 'Sales']) {
+      const text = 'From the watch in ' + name
+      const { id } = await watch.send(ids[name], text)
+      const room = ana.account._room(ids[name])
+      await until(async () => (await room.getMessage(id))?.text === text, name + ': Ana reads it')
+      t.pass(name + ': sent from the watch through its organization’s gateway')
     }
 
     await build.close()
@@ -103,9 +116,26 @@ test('a map the phone sends is checked whole before it is used', (t) => {
     gatewaysOf({
       orgs: [{ gateway: 'https://watch.acme.example/v1/relay', rooms: [room.toUpperCase()] }]
     }),
-    { orgs: [{ gateway: 'https://watch.acme.example/v1/relay', blindPeers: [], rooms: [room] }] }
+    {
+      orgs: [
+        {
+          id: null,
+          name: null,
+          gateway: 'https://watch.acme.example/v1/relay',
+          blindPeers: [],
+          rooms: [room],
+          hosts: {}
+        }
+      ],
+      others: []
+    },
+    'as an iPhone that names no organization sends it'
   )
-  t.alike(gatewaysOf({ orgs: [] }), { orgs: [] }, 'none: every room through the build’s')
+  t.alike(
+    gatewaysOf({ orgs: [] }),
+    { orgs: [], others: [] },
+    'none: every room through the build’s'
+  )
   for (const [bad, why] of [
     [null, /orgs/],
     [{ orgs: [{ gateway: 'http://watch.acme.example/', rooms: [] }] }, /https/],
@@ -113,7 +143,34 @@ test('a map the phone sends is checked whole before it is used', (t) => {
     [{ orgs: [{ gateway: 'watch.acme.example', rooms: [] }] }, /https/],
     [{ orgs: [{ gateway: 'https://watch.acme.example/', rooms: ['nope'] }] }, /discovery key/],
     [{ orgs: [{ gateway: 'https://watch.acme.example/' }] }, /its rooms/],
-    [{ orgs: [{ gateway: 'https://watch.acme.example/', blindPeers: ['x'], rooms: [] }] }, /key/]
+    [{ orgs: [], others: [{ id: 'acme', name: 'Acme' }] }, /its rooms/],
+    [{ orgs: [], others: {} }, /others/],
+    [{ orgs: [], others: [{ id: 7, name: 'Acme', rooms: [] }] }, /short texts/],
+    [{ orgs: [], others: [{ id: '', name: 'Acme', rooms: [] }] }, /short texts/],
+    [{ orgs: [], others: [{ id: 'acme', rooms: [] }] }, /named once/],
+    [
+      {
+        orgs: [{ id: 'acme', name: 'Acme', gateway: 'https://watch.acme.example/', rooms: [] }],
+        others: [{ id: 'acme', name: 'Acme again', rooms: [] }]
+      },
+      /named once/
+    ],
+    [{ orgs: [], others: Array.from({ length: 65 }, () => ({ rooms: [] })) }, /at most/],
+    [
+      {
+        orgs: [{ gateway: 'https://watch.acme.example/', rooms: Array(4096).fill(room) }],
+        others: [{ rooms: [room] }]
+      },
+      /More rooms/
+    ],
+    [{ orgs: [], others: [{ id: 'acme', name: 'A'.repeat(257), rooms: [] }] }, /short texts/],
+    [{ orgs: [{ gateway: 'https://watch.acme.example/', blindPeers: ['x'], rooms: [] }] }, /key/],
+    [{ orgs: [], others: [{ rooms: [room], hosts: [room] }] }, /hosts/],
+    [{ orgs: [], others: [{ rooms: [room], hosts: { nope: 'Globex' } }] }, /discovery key/],
+    [{ orgs: [], others: [{ rooms: [], hosts: { [room]: 'Globex' } }] }, /one of its/],
+    [{ orgs: [], others: [{ rooms: [room], hosts: { [room]: null } }] }, /A host/],
+    [{ orgs: [], others: [{ rooms: [room], hosts: { [room]: '' } }] }, /A host/],
+    [{ orgs: [], others: [{ rooms: [room], hosts: { [room]: 'G'.repeat(257) } }] }, /A host/]
   ]) {
     t.exception(() => gatewaysOf(bad), why)
   }
@@ -122,4 +179,56 @@ test('a map the phone sends is checked whole before it is used', (t) => {
     'http://127.0.0.1:49443/',
     'plain http only to this device, as a Debug build'
   )
+})
+
+test('a room is its organization’s by the name the iPhone gave, with a gateway of its own or not', (t) => {
+  const [design, sales, notes] = ['ab', 'cd', 'ef'].map((byte) => byte.repeat(32))
+  const map = gatewaysOf({
+    orgs: [{ id: 'acme', name: 'Acme', gateway: 'https://watch.acme.example/', rooms: [design] }],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [sales.toUpperCase()] }]
+  })
+  t.alike(orgOf(map, design), { id: 'acme', name: 'Acme', host: null })
+  t.alike(
+    orgOf(map, sales),
+    { id: 'beta', name: 'Beta Studio', host: null },
+    'on the build’s gateway'
+  )
+  t.is(orgOf(map, notes), null, 'a personal room')
+  t.alike(gatewaysOf(map), map, 'what is kept reads back the same')
+
+  const unnamed = gatewaysOf({
+    orgs: [{ gateway: 'https://watch.acme.example/', rooms: [design] }]
+  })
+  t.is(orgOf(unnamed, design), null, 'an older iPhone names none: the room stays unlabelled')
+
+  const two = gatewaysOf({
+    orgs: [{ gateway: 'https://watch.acme.example/', rooms: [design] }],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [design] }]
+  })
+  t.is(orgOf(two, design), null, 'named by the one whose gateway it goes through, or by none')
+})
+
+test('a shared room is its organization’s, labelled with the name of the one that shares it', (t) => {
+  const [design, launch, notes] = ['ab', 'cd', 'ef'].map((byte) => byte.repeat(32))
+  const map = gatewaysOf({
+    orgs: [
+      {
+        id: 'beta',
+        name: 'Beta Studio',
+        gateway: 'https://watch.beta.example/',
+        rooms: [design, launch],
+        hosts: { [launch.toUpperCase()]: 'Acme' }
+      }
+    ],
+    others: [{ id: 'lume', name: 'Lume', rooms: [notes], hosts: { [notes]: 'Acme' } }]
+  })
+  t.alike(map.orgs[0].hosts, { [launch]: 'Acme' }, 'each by its discovery key in hex')
+  t.alike(orgOf(map, launch), { id: 'beta', name: 'Beta Studio', host: 'Acme' })
+  t.alike(orgOf(map, design), { id: 'beta', name: 'Beta Studio', host: null }, 'its own room')
+  t.alike(
+    orgOf(map, notes),
+    { id: 'lume', name: 'Lume', host: 'Acme' },
+    'with no gateway of its own'
+  )
+  t.alike(gatewaysOf(map), map, 'what is kept reads back the same')
 })

@@ -11,6 +11,7 @@ const c = require('compact-encoding')
 const { OplogMessage } = require('autobase/lib/messages')
 const { Room } = require('../lib/room')
 const state = require('../lib/state')
+const { Identity, generateWords, signable } = require('capy-worker/lib/identity')
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', name))
 
@@ -38,6 +39,66 @@ test('should let go of the blocks it asked for when they come too late', async (
   }
 })
 
+test('should show a person’s status from their own signed profile, the newest', async (t) => {
+  const room = roomOf(null)
+  const [ana, bo] = await Promise.all([
+    Identity.from(generateWords()),
+    Identity.from(generateWords())
+  ])
+  const profile = (status, at, by = ana) => {
+    const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears: 0 }
+    value.proof = by.sign(signable.profile(value))
+    return { name: '@capy/set-profile', value }
+  }
+  const w = { identity: ana.key }
+  t.is(room.statusOf(ana.hex), null, 'none before a profile')
+  t.is(room._take(w, profile('🍜 Lunch', 5)), null, 'a profile is no message')
+  t.is(room.statusOf(ana.hex)?.text, '🍜 Lunch')
+  room._take(w, profile('Older', 4))
+  t.is(
+    room.statusOf(ana.hex)?.text,
+    '🍜 Lunch',
+    'an older one, read from history, never replaces it'
+  )
+  room._take(w, profile('Forged', 9, bo))
+  room._take({ identity: bo.key }, profile('Forged', 9))
+  t.is(room.statusOf(ana.hex)?.text, '🍜 Lunch', 'only one Ana signed, from her own writer')
+})
+
+test(
+  'should hide a status when it clears, from its own proof',
+  { skip: !signable.profileExtra },
+  async (t) => {
+    const room = roomOf(null)
+    const ana = await Identity.from(generateWords())
+    const profile = (status, at, clears = 0, by = ana) => {
+      const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears }
+      value.proof = by.sign(signable.profile(value))
+      value.extraProof = by.sign(signable.profileExtra(value))
+      return { name: '@capy/set-profile', value }
+    }
+    const w = { identity: ana.key }
+    const clears = Date.now() + 60000
+    room._take(w, profile('🚌 Commuting', 6, clears))
+    t.alike(
+      room.statusOf(ana.hex),
+      { text: '🚌 Commuting', clears },
+      'shown until it clears, which the watch is told'
+    )
+    room._take(w, profile('🤒 Out sick', 7, Date.now() - 1))
+    t.is(room.statusOf(ana.hex), null, 'and hidden after')
+    const bare = profile('🎧 Focus', 10, Date.now() + 60000)
+    bare.value.extraProof = null
+    room._take(w, bare)
+    t.is(room.statusOf(ana.hex), null, 'a time without its proof: refused, as the worker does')
+    const untimed = profile('🎧 Focus', 11)
+    room._take(w, untimed)
+    const timed = profile('🎧 Focus', 11, Date.now() + 60000)
+    room._take(w, timed)
+    t.is(room.statusOf(ana.hex).clears, timed.value.clears, 'the same profile with its time wins')
+  }
+)
+
 test('should keep a change to save until it is saved', async (t) => {
   const room = roomOf(null, () => Promise.reject(new Error('disk full')))
   room.dirty = true
@@ -56,7 +117,11 @@ test('should file a voice message sent with the blind peers again after a restar
   const sent = new Room(store, data, signer, () => state.write(file, data))
   await sent.open()
   const other = crypto.encryptionKeyPair()
-  sent.prekeys.set('other', { prekey: other.publicKey, at: Date.now(), identity: null })
+  sent.prekeys.set('other', {
+    prekey: other.publicKey,
+    at: Date.now(),
+    identity: crypto.randomBytes(32)
+  })
   sent.keepWith({ addCore: resolved, addCoreBackground() {} })
   const { duration, waveform } = JSON.parse(fixture('voice-watch.meta.json'))
   const id = await sent.sendVoice(fixture('voice-watch.webm'), { duration, waveform })

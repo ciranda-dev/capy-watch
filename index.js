@@ -5,16 +5,17 @@ const crypto = require('hypercore-crypto')
 const Corestore = require('corestore')
 const b4a = require('b4a')
 const z32 = require('z32')
-const { STATUS, LINK_FOR, codeOf } = require('capy-worker/lib/watchlink')
+const { STATUS, LINK_FOR, REACH_FOR, codeOf } = require('capy-worker/lib/watchlink')
 const { LinkChannel } = require('capy-worker/lib/watchchannel')
 const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
-const { Network, gatewaysOf } = require('./lib/network')
+const { Contacts } = require('./lib/contacts')
+const { Network } = require('./lib/network')
+const { gatewaysOf, orgOf, NONE } = require('./lib/gateways')
 const state = require('./lib/state')
 
 const ROTATE_CHECK = 60 * 60 * 1000
 const HOLD_WAIT = 20 * 1000
-const NO_GATEWAYS = { orgs: [] }
 
 class Watch extends ReadyResource {
   constructor(storage, { relay, fetch, blindPeers = [], members = true }) {
@@ -28,12 +29,14 @@ class Watch extends ReadyResource {
     this.fetch = fetch
     this.blindPeers = blindPeers
     this.state = null
-    this.gateways = NO_GATEWAYS
+    this.gateways = NONE
     this.rooms = new Map()
+    this.contacts = null
     this.linking = null
     this.rotating = null
     this.saving = Promise.resolve()
     this.placing = Promise.resolve()
+    this.joining = Promise.resolve()
     this.network = this._networkOf(relay, blindPeers)
     this.networks = new Map([[keyOf(relay, blindPeers), this.network]])
     this.placed = new Map()
@@ -75,6 +78,17 @@ class Watch extends ReadyResource {
     const network = this._gatewayOf(room)
     this.placed.set(room.id, network)
     network.join(room)
+  }
+
+  orgOf(roomId) {
+    return orgOf(this.gateways, b4a.toString(this.room(roomId).discoveryKey, 'hex'))
+  }
+
+  orgs() {
+    const { orgs, others } = this.gateways
+    return [...orgs, ...others]
+      .filter((org) => org.id !== null)
+      .map(({ id, name }) => ({ id, name }))
   }
 
   relayOf(roomId) {
@@ -134,20 +148,28 @@ class Watch extends ReadyResource {
     return this.state !== null
   }
 
-  // the iPhone it is the companion of can choose the code and type it itself
+  // the iPhone it is the companion of can choose the code and type it itself; linked already, it is the same
+  // watch again, for the rooms the account joined since
   startLink({ onstate, code: given = null } = {}) {
     const code = given ? phoneCode(given) : newCode()
-    const device = crypto.keyPair()
-    const account = crypto.randomBytes(32) // its key in the account's list, which it never writes
+    const again = this.linked
+    const device = again ? this.state.device : crypto.keyPair()
+    // its key in the account's list, which it never writes
+    const account = again ? this.state.writer : crypto.randomBytes(32)
     const writerFor = (room) => writerKey(this.store, device, room)
     const mailbox = new LinkChannel(this.swarm)
     let expired = false
-    const timer = setTimeout(() => {
-      expired = true
-      mailbox.close()
-    }, LINK_FOR)
+    // no person answers a link made again: a code that came late is dropped soon
+    const timer = setTimeout(
+      () => {
+        expired = true
+        mailbox.close()
+      },
+      again ? REACH_FOR : LINK_FOR
+    )
     this.linking = mailbox
-    const done = link(this.swarm, code, { device, account, writerFor, mailbox, onstate })
+    const identity = again ? this.state.identity : null
+    const done = link(this.swarm, code, { device, account, identity, writerFor, mailbox, onstate })
       .finally(() => {
         clearTimeout(timer)
         if (this.linking === mailbox) this.linking = null
@@ -155,27 +177,49 @@ class Watch extends ReadyResource {
       .then((result) =>
         expired && !result.statuses
           ? { ...result, expired }
-          : this._linked(result, { device, account })
+          : again
+            ? this._joined(result)
+            : this._linked(result, { device, account })
       )
     return {
       code,
       label: 'Watch · ' + z32.encode(account).slice(0, 6),
-      expires: Date.now() + LINK_FOR,
+      expires: Date.now() + (again ? REACH_FOR : LINK_FOR),
       done,
       cancel: () => mailbox.close()
     }
   }
 
+  // one after another: two links again can add the same room
+  _joined(result) {
+    const done = this.joining.then(() => this._addJoined(result))
+    this.joining = done.catch(noop)
+    return done
+  }
+
+  // a room is kept only once it opened: one that can't open would stop every start of the watch
+  async _addJoined(result) {
+    if (!result.statuses) return result
+    const joined = []
+    try {
+      for (const data of addedIn(result)) {
+        if (this.closing) break
+        if (this.rooms.has(data.id)) continue
+        await this._openRoom(data)
+        this.state.rooms.push(data)
+        joined.push(data.id)
+      }
+    } finally {
+      if (joined.length > 0) await this._save()
+      await this._publish()
+    }
+    return { ...result, joined }
+  }
+
   async _linked(result, { device, account }) {
     if (!result.statuses) return result
     const { welcome } = result
-    const rooms = []
-    result.statuses.forEach((status, i) => {
-      if (status !== STATUS.added) return
-      const room = welcome.rooms[result.writers[i].room]
-      const head = result.heads[i]?.key ? result.heads[i] : null
-      rooms.push({ ...room, head, mine: { prekeys: [] } })
-    })
+    const rooms = addedIn(result)
     const linked = {
       identity: welcome.identity,
       lineage: welcome.lineage,
@@ -215,19 +259,67 @@ class Watch extends ReadyResource {
   }
 
   async _openRooms() {
-    const signer = {
-      device: this.state.device,
-      lineage: this.state.lineage,
-      identity: this.state.identity
-    }
-    for (const data of this.state.rooms) {
-      const room = new Room(this.store, data, signer, () => this._save())
-      await room.open()
-      this.rooms.set(room.id, room)
-      this._join(room)
-    }
+    for (const data of this.state.rooms) await this._openRoom(data)
     this.rotating = setInterval(() => this._publish(), ROTATE_CHECK)
     this._publish()
+  }
+
+  async _openRoom(data) {
+    const { device, lineage, identity } = this.state
+    const room = new Room(this.store, data, { device, lineage, identity }, () => this._save())
+    await room.open().catch(async (err) => {
+      await room.close().catch(noop)
+      throw err
+    })
+    this.rooms.set(room.id, room)
+    this._join(room)
+  }
+
+  async contactList() {
+    if (!this.linked) throw new Error('Not linked')
+    const contacts = await this._contacts()
+    const reached = await contacts.update()
+    const me = b4a.toString(this.state.identity, 'hex')
+    const { people, direct } = contacts.data
+    const rooms = [...this.rooms.values()]
+    const directs = new Map()
+    for (const room of rooms) {
+      if (!direct.includes(room.id)) continue
+      const others = room.data.members
+        .map((m) => b4a.toString(m.identity, 'hex'))
+        .filter((key) => key !== me)
+      if (others.length === 1) directs.set(others[0], room.id)
+    }
+    const list = []
+    for (const [key, person] of Object.entries(people)) {
+      if (!person.mutual || person.blocked) continue
+      // their newest profile, as rooms the watch read less of can hold an older one
+      const newest = rooms
+        .filter((room) => room.profiles.has(key))
+        .sort((a, b) => b.profiles.get(key).at - a.profiles.get(key).at)[0]
+      const known = rooms.map((room) => room.names.get(key)).find(Boolean)
+      list.push({
+        key,
+        name: person.nickname || person.name || known || contacts.askedAs(key),
+        status: newest?.statusOf(key)?.text ?? null,
+        room: directs.get(key) ?? null
+      })
+    }
+    return { people: list, requests: contacts.requests(), reached }
+  }
+
+  // opened once asked for: what can't be read there must not stop the rooms
+  _contacts() {
+    this.contacts ??= (async () => {
+      const contacts = new Contacts(this.store, this.state, () => this._save())
+      await contacts.open()
+      this.network.join(contacts)
+      return contacts
+    })().catch((err) => {
+      this.contacts = null
+      throw err
+    })
+    return this.contacts
   }
 
   room(id) {
@@ -248,11 +340,18 @@ class Watch extends ReadyResource {
     return { id, held: await room.held({ wait: HOLD_WAIT }) }
   }
 
+  // a reaction, an edit or a vote: sent, as a message is, once a blind peer holds it
+  async write(roomId, change) {
+    const room = await this._ready(roomId)
+    await change(room)
+    return { held: await room.held({ wait: HOLD_WAIT }) }
+  }
+
   // reads the others' prekeys when none is known: a cold start from a notification's reply reads no page
   async _ready(roomId) {
     const room = this.room(roomId)
     await room.publish()
-    if (!room.readable()) await room.page({ limit: 1 })
+    if (!room.readable()) await room.page({ limit: 1, scan: false })
     return room
   }
 
@@ -272,12 +371,26 @@ class Watch extends ReadyResource {
   async _close() {
     clearInterval(this.rotating)
     if (this.linking) await this.linking.close()
+    await this.joining // a room a link again is opening is closed with the rest
     for (const room of this.rooms.values()) await room.close()
+    const contacts = await this.contacts?.catch(noop)
+    await contacts?.close()
     await this.saving // nothing written after an erase
     await this.placing
     for (const network of this.networks.values()) await network.close()
     await this.store.close()
   }
+}
+
+// the rooms a link added this watch to, each with the block its first one links
+function addedIn({ welcome, statuses, writers, heads }) {
+  const rooms = []
+  statuses.forEach((status, i) => {
+    if (status !== STATUS.added) return
+    const head = heads[i]?.key ? heads[i] : null
+    rooms.push({ ...welcome.rooms[writers[i].room], head, mine: { prekeys: [] } })
+  })
+  return rooms
 }
 
 function phoneCode(code) {

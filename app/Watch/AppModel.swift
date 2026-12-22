@@ -5,16 +5,19 @@ import SwiftUI
 @Observable
 final class AppModel {
   enum Phase: Hashable {
+    case opening
     case notLinked
     case linking
     case linked
     case broken(StateKind)
   }
 
-  var phase: Phase = .notLinked
+  var phase: Phase = .opening
   var link: LinkState = .idle
   var connection: Connection = .ok
   var rooms: RoomsState = .loading
+  var orgs: [OrgRow] = []
+  var contacts: ContactsState = .loading
   var messages: [String: [MessageRow]] = [:]
   var firstUnread: [String: String] = [:]
   var updating = false
@@ -32,7 +35,11 @@ final class AppModel {
   var reconnect: () -> Void = {}
   var tryAgain: () -> Void = {}
   var openedRoom: (_ roomId: String) -> Void = { _ in }
+  var loadContacts: () -> Void = {}
   var loadOlder: (_ roomId: String) -> Void = { _ in }
+  var react: (_ roomId: String, _ message: MessageRow, _ emoji: String, _ on: Bool) -> Void = { _, _, _, _ in }
+  var edit: (_ roomId: String, _ message: MessageRow, _ text: String) -> Void = { _, _, _ in }
+  var vote: (_ roomId: String, _ message: MessageRow, _ option: Int) -> Void = { _, _, _ in }
   var startRecording: (_ recorder: VoiceRecorder) -> Void = { _ in }
   var sendRecording: (_ roomId: String, _ recorder: VoiceRecorder) -> Void = { _, _ in }
   var openRoom: String? = nil
@@ -43,6 +50,20 @@ final class AppModel {
     let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
     return "\(short) (\(build))"
+  }
+}
+
+extension AppModel.Phase {
+  // the worklet's answer (nil: none) to the phase shown when it was asked; one the person left meanwhile stays left
+  func after(_ linked: Bool?, asked shown: Self) -> Self {
+    guard self == shown else { return self }
+    guard let linked else { return .broken(.didntOpen) }
+    return linked ? .linked : .notLinked
+  }
+
+  // past watch.json's guess: the worklet answered, or the person left it for a link or a removal that asks it again
+  func known(_ linked: Bool?, asked shown: Self) -> Bool {
+    linked != nil || self != shown
   }
 }
 
@@ -73,6 +94,8 @@ struct RootView: View {
     let theme = Theme()
     Group {
       switch model.phase {
+      case .opening:
+        Color.clear
       case .notLinked, .linking:
         NavigationStack {
           LinkScreen(
@@ -96,8 +119,9 @@ struct RootView: View {
       case .linked:
         NavigationStack(path: $path) {
           RoomsScreen(
-            state: model.rooms, connection: model.connection, updating: model.updating,
+            state: model.rooms, orgs: model.orgs, connection: model.connection, updating: model.updating,
             onOpen: { path.append(Route.room($0.id)) },
+            onContacts: { path.append(Route.contacts) },
             onSettings: { path.append(Route.settings) }
           )
           .navigationDestination(for: Route.self) { route in
@@ -110,9 +134,14 @@ struct RootView: View {
                   onSend: { model.send(id, $0) }, onRetry: { model.retry(id, $0.id) },
                   onFocused: { if model.replyFocus?.roomId == id { model.replyFocus = nil } },
                   onRecord: { model.startRecording($0) }, onSendVoice: { model.sendRecording(id, $0) },
-                  updating: model.updating, onOlder: { model.loadOlder(id) })
+                  updating: model.updating, onOlder: { model.loadOlder(id) },
+                  onReact: { model.react(id, $0, $1, $2) }, onEdit: { model.edit(id, $0, $1) },
+                  onVote: { model.vote(id, $0, $1) })
                   .onDisappear { model.openedRoom(id) }
               }
+            case .contacts:
+              ContactsScreen(state: model.contacts, connection: model.connection, onOpen: { path.append(Route.room($0)) })
+                .onAppear { model.loadContacts() }
             case .settings:
               SettingsScreen(
                 language: model.language, version: model.version, linked: true, pushFailed: model.pushFailed,
@@ -155,6 +184,7 @@ struct RootView: View {
 
   enum Route: Hashable {
     case room(String)
+    case contacts
     case settings
   }
 }

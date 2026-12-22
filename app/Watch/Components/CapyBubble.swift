@@ -6,6 +6,7 @@ struct CapyBubble: View {
   var onRetry: (() -> Void)? = nil
   var roomId = ""
   var onPhoto: ((Int) -> Void)? = nil
+  var onVote: ((Int) -> Void)? = nil
   @Environment(\.theme) private var theme
 
   var body: some View {
@@ -52,6 +53,14 @@ struct CapyBubble: View {
 
   @ViewBuilder private var content: some View {
     let p = theme.palette
+    if let poll = message.poll {
+      PollBubble(poll: poll, mine: message.mine, onVote: onVote)
+    } else {
+      bodyContent(p)
+    }
+  }
+
+  @ViewBuilder private func bodyContent(_ p: Palette) -> some View {
     switch message.body {
     case .text(let s):
       MessageBody(text: s, mine: message.mine)
@@ -113,6 +122,7 @@ struct CapyBubble: View {
         }
       case .sent:
         Text(verbatim: When.time(message.at)).font(Type.meta).foregroundStyle(p.text4)
+        if message.edited { Text("Edited").font(Type.meta).foregroundStyle(p.text4) }
         if message.mine {
           CapyIcon(message.seen ? .checks : .check, size: 12).foregroundStyle(message.seen ? p.accent : p.text4)
           Text(message.seen ? "Seen" : "Sent").font(Type.meta).foregroundStyle(p.text4)
@@ -120,6 +130,51 @@ struct CapyBubble: View {
       }
     }
     .padding(.horizontal, 4)
+  }
+}
+
+// the question and how many chose each answer; a tap on one votes, while the poll takes the person's vote
+struct PollBubble: View {
+  let poll: PollRow
+  let mine: Bool
+  var onVote: ((Int) -> Void)? = nil
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    let p = theme.palette
+    let total = max(1, poll.counts.reduce(0, +))
+    let ink = mine ? p.onAccent : p.text
+    VStack(alignment: .leading, spacing: 5) {
+      Text(verbatim: poll.question).font(Type.bodyStrong)
+      ForEach(Array(poll.options.enumerated()), id: \.offset) { i, option in
+        let count = poll.counts.indices.contains(i) ? poll.counts[i] : 0
+        let chosen = poll.mine.contains(i)
+        Button { onVote?(i) } label: {
+          HStack(spacing: 6) {
+            CapyIcon(chosen ? .check : .chevronRight, size: 12).opacity(chosen ? 1 : 0.5)
+            Text(verbatim: option).font(Type.small).lineLimit(2)
+            Spacer(minLength: 4)
+            Text(verbatim: "\(count)").font(Type.metaStrong)
+          }
+          .padding(.horizontal, 7)
+          .frame(minHeight: 32)
+          .background {
+            (mine ? p.onAccent.opacity(0.18) : p.accentSoft).scaleEffect(x: CGFloat(count) / CGFloat(total), anchor: .leading)
+          }
+          .clipShape(RoundedRectangle(cornerRadius: 8))
+          .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(chosen ? ink : (mine ? p.onAccent.opacity(0.4) : p.border), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(onVote == nil || !poll.mayVote || (chosen && !poll.multiple))
+        .accessibilityLabel(Text(verbatim: option))
+        .accessibilityValue(Text("\(count) votes"))
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+      }
+      if poll.closed {
+        Text("Poll closed").font(Type.meta).foregroundStyle(mine ? p.onAccent.opacity(0.75) : p.text4)
+      }
+    }
+    .foregroundStyle(ink)
   }
 }
 
@@ -183,11 +238,9 @@ struct AttachmentCard: View {
         .frame(width: 28, height: 28)
         .background(mine ? p.codeMineBg : p.surface2, in: RoundedRectangle(cornerRadius: 7))
       VStack(alignment: .leading, spacing: 1) {
-        HStack(spacing: 4) {
-          Text(title).font(Type.smallStrong).lineLimit(1)
-          if let detail {
-            Text(verbatim: "· \(detail)").font(Type.meta).foregroundStyle(mine ? p.onAccent.opacity(0.75) : p.text4)
-          }
+        Text(title).font(Type.smallStrong).lineLimit(1)
+        if let detail {
+          Text(verbatim: detail).font(Type.meta).foregroundStyle(mine ? p.onAccent.opacity(0.75) : p.text4)
         }
         Text("Opens on your phone or computer")
           .font(Type.meta)

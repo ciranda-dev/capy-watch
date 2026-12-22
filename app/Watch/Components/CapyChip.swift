@@ -164,23 +164,33 @@ struct UpdatingNote: View {
 struct ReactionsRow: View {
   let reactions: [ReactionRow]
   let mine: Bool
+  var onTap: ((ReactionRow) -> Void)? = nil
   @Environment(\.theme) private var theme
 
   var body: some View {
     HStack(spacing: 4) {
       if mine { Spacer(minLength: 0) }
       ForEach(reactions, id: \.emoji) { r in
-        HStack(spacing: 2) {
-          Text(verbatim: r.emoji).font(Type.meta)
-          Text(verbatim: "\(r.count)").font(Type.metaStrong).foregroundStyle(r.mine ? theme.palette.accent : theme.palette.text3)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(r.mine ? theme.palette.accentSoft : theme.palette.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(r.mine ? theme.palette.accentBorder : theme.palette.border, lineWidth: 1))
+        Button { onTap?(r) } label: { chip(r) }
+          .buttonStyle(.plain)
+          .disabled(onTap == nil)
+          .accessibilityLabel(Text(verbatim: r.emoji))
+          .accessibilityValue(Text(verbatim: "\(r.count)"))
+          .accessibilityAddTraits(r.mine ? .isSelected : [])
       }
       if !mine { Spacer(minLength: 0) }
     }
     .padding(.horizontal, 4)
+  }
+
+  private func chip(_ r: ReactionRow) -> some View {
+    HStack(spacing: 2) {
+      Text(verbatim: r.emoji).font(Type.meta)
+      Text(verbatim: "\(r.count)").font(Type.metaStrong).foregroundStyle(r.mine ? theme.palette.accent : theme.palette.text3)
+    }
+    .padding(.horizontal, 6)
+    .padding(.vertical, 2)
+    .background(r.mine ? theme.palette.accentSoft : theme.palette.surface, in: Capsule())
+    .overlay(Capsule().strokeBorder(r.mine ? theme.palette.accentBorder : theme.palette.border, lineWidth: 1))
   }
 }

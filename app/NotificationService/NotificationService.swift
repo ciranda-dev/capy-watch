@@ -15,6 +15,14 @@ final class NotificationService: UNNotificationServiceExtension {
     let room: String?
     let author: String?
     let text: String?
+    let org: Org?
+    let orgError: String?
+  }
+
+  struct Org: Decodable {
+    let id: String
+    let name: String
+    let host: String?
   }
 
   override func didReceive(_ request: UNNotificationRequest, withContentHandler handler: @escaping (UNNotificationContent) -> Void) {
@@ -29,6 +37,12 @@ final class NotificationService: UNNotificationServiceExtension {
       let opened = await open(payload)
       if let opened {
         if let room = opened.room { content.title = room }
+        if let failed = opened.orgError { log.error("the organizations' map: \(failed, privacy: .public)") }
+        if let org = opened.org {
+          content.subtitle = org.host ?? org.name
+          content.userInfo["orgId"] = org.id
+          if org.host != nil { content.userInfo["sharedWith"] = org.name }
+        }
         content.threadIdentifier = opened.roomId
         content.userInfo["roomId"] = opened.roomId
         content.categoryIdentifier = "room_message"

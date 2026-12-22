@@ -10,6 +10,10 @@ struct SettingsScreen: View {
   @Environment(\.theme) private var theme
   @State private var confirming = false
 
+  private static let source =
+    "github.com/ciranda-dev/capy-watch/releases/tag/v"
+    + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+
   var body: some View {
     let p = theme.palette
     ScrollView {
@@ -73,14 +77,22 @@ struct SettingsScreen: View {
             }
             Text("Private rooms by Ciranda. No accounts, no server reads the rooms.")
               .font(Type.meta).foregroundStyle(p.text3)
-            Text("Figtree, JetBrains Mono and Noto Sans Arabic, SIL Open Font License 1.1.")
-              .font(Type.meta).foregroundStyle(p.text4)
-            Text("libwebp, Google, BSD 3-Clause License.")
-              .font(Type.meta).foregroundStyle(p.text4)
-            Text("Bare, Holepunch, Apache License 2.0; QuickJS-NG, MIT License.")
+            Text("Capy is open-source software under the AGPL-3.0-only. The source code of this version is at \(Self.source).")
               .font(Type.meta).foregroundStyle(p.text4)
           }
         }
+        NavigationLink {
+          LicensesScreen()
+        } label: {
+          HStack(spacing: 8) {
+            CapyIcon(.document, size: 16).foregroundStyle(p.text3)
+            Text("Open-source licenses").font(Type.bodyStrong).foregroundStyle(p.text)
+            Spacer()
+            CapyIcon(.chevronRight, size: 14).foregroundStyle(p.text4).mirrored()
+          }
+          .padding(.horizontal, 10).padding(.vertical, 8)
+        }
+        .buttonStyle(RowStyle())
       }
       .padding(.horizontal, 2)
       .padding(.bottom, 8)

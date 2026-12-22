@@ -2,9 +2,11 @@ import SwiftUI
 
 struct RoomsScreen: View {
   let state: RoomsState
+  var orgs: [OrgRow] = []
   var connection: Connection = .ok
   var updating = false
   var onOpen: (RoomRow) -> Void = { _ in }
+  var onContacts: () -> Void = {}
   var onSettings: () -> Void = {}
   @Environment(\.theme) private var theme
 
@@ -20,15 +22,32 @@ struct RoomsScreen: View {
         switch state {
         case .loading:
           HStack(spacing: 6) {
-            ProgressView().controlSize(.small)
+            ProgressView().controlSize(.small).fixedSize()
             Text("Opening your rooms…").font(Type.small).foregroundStyle(p.text3)
           }
           .padding(.top, 20)
         case .empty:
           StateCard(kind: .noRooms)
         case .rooms(let rows):
-          ForEach(rows) { row in
-            RoomRowView(row: row) { onOpen(row) }
+          if let groups = RoomGroup.of(rows, orgs) {
+            ForEach(groups) { group in
+              RoomGroupHead(org: group.org)
+              if group.rows.isEmpty {
+                Text("No rooms on this watch")
+                  .font(Type.rowPreview)
+                  .foregroundStyle(p.text4)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .padding(.horizontal, 5)
+                  .padding(.vertical, 4)
+              }
+              ForEach(group.rows) { row in
+                RoomRowView(row: row) { onOpen(row) }
+              }
+            }
+          } else {
+            ForEach(rows) { row in
+              RoomRowView(row: row) { onOpen(row) }
+            }
           }
         }
       }
@@ -37,6 +56,17 @@ struct RoomsScreen: View {
     .background(p.bg)
     .navigationTitle(Text("Rooms"))
     .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        Button(action: onContacts) {
+          CapyIcon(.users, size: 16)
+            .foregroundStyle(p.text2)
+            .frame(width: 30, height: 30)
+            .background(p.btn2Bg, in: Circle())
+            .overlay(Circle().strokeBorder(p.btn2Line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Contacts"))
+      }
       ToolbarItem(placement: .topBarTrailing) {
         Button(action: onSettings) {
           CapyIcon(.settings, size: 16)
@@ -52,6 +82,46 @@ struct RoomsScreen: View {
   }
 }
 
+struct RoomGroup: Identifiable {
+  var org: OrgRow?
+  var rows: [RoomRow]
+  var id: String { org?.id ?? "" }
+
+  // nil with no organization: the list as it is without them
+  static func of(_ rows: [RoomRow], _ orgs: [OrgRow]) -> [RoomGroup]? {
+    var listed = orgs
+    for org in rows.compactMap(\.org) where !listed.contains(where: { $0.id == org.id }) { listed.append(org) }
+    if listed.isEmpty { return nil }
+    let personal = rows.filter { $0.org == nil }
+    return (personal.isEmpty ? [] : [RoomGroup(org: nil, rows: personal)])
+      + listed.map { org in RoomGroup(org: org, rows: rows.filter { $0.org?.id == org.id }) }
+  }
+}
+
+struct RoomGroupHead: View {
+  let org: OrgRow?
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if let org {
+        OrgMark(name: org.name)
+        Text(verbatim: org.name)
+      } else {
+        Text("Personal")
+      }
+    }
+    .font(Type.smallStrong)
+    .foregroundStyle(theme.palette.text2)
+    .lineLimit(1)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, 5)
+    .padding(.top, 8)
+    .padding(.bottom, 2)
+    .accessibilityAddTraits(.isHeader)
+  }
+}
+
 struct RoomRowView: View {
   let row: RoomRow
   let action: () -> Void
@@ -61,7 +131,7 @@ struct RoomRowView: View {
     let p = theme.palette
     let unread = row.unread > 0
     Button(action: action) {
-      // two lines, so a 40 mm watch (162 points wide) still shows most of a name and the whole last line
+      // two lines (a shared room's host tag a third), so a 40 mm watch (162 points wide) still shows most of a name and the whole last line
       HStack(alignment: .top, spacing: 8) {
         CapyAvatar(name: row.name, look: row.look, photo: row.photo, size: 30, dark: row.muted)
         VStack(alignment: .leading, spacing: 1) {
@@ -88,6 +158,9 @@ struct RoomRowView: View {
             if row.muted && !unread { CapyIcon(.bellOff, size: 12).foregroundStyle(p.text4) }
             if unread { CapyBadge(count: row.unread, muted: row.muted) }
           }
+          if let host = row.host, let org = row.org {
+            OrgTag(name: host, sharedWith: org.name).padding(.top, 3)
+          }
         }
       }
       .padding(.horizontal, 5)
@@ -102,6 +175,9 @@ struct RoomRowView: View {
 
   private var accessibility: Text {
     var s = row.name
+    if let org = row.org {
+      s += ", " + (row.host.map { String(localized: "Room of \($0), shared with \(org.name)") } ?? org.name)
+    }
     if row.unread > 0 { s += ", \(row.unread) unread" }
     if row.pinned { s += ", pinned" }
     if row.muted { s += ", muted" }

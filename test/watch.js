@@ -6,6 +6,7 @@ const b4a = require('b4a')
 const crypto = require('hypercore-crypto')
 const Hyperblobs = require('hyperblobs')
 const Watch = require('..')
+const { newCode } = require('../lib/link')
 const { startNet, device, synced, until } = require('./helpers/net')
 
 const fetch = globalThis.fetch || require('bare-fetch')
@@ -47,6 +48,55 @@ async function linked(t) {
   return { net, ana, bruno, roomId, brunoRoom, watch, storage, result, states, label }
 }
 
+test(
+  'should take the rooms the account joined after the link, when its iPhone links it again',
+  SLOW,
+  async (t) => {
+    const { net, ana, bruno, brunoRoom, watch, storage } = await linked(t)
+    t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+    const later = await bruno.account.addRoom('Later', { at: Date.now() })
+    const states = []
+    bruno.session.on('watch-link', (view) => states.push(view.state))
+    const { device, writer } = watch.state
+
+    const code = newCode()
+    const { done } = watch.startLink({ code })
+    bruno.account.createWatchLink(code, { again: true })
+    const result = await done
+    t.alike(result.joined, [later], 'only the room it wasn’t in')
+    t.absent(states.includes('asking'), 'nobody is asked')
+    t.alike(watch.state.device, device, 'the same watch of the account')
+    t.alike(watch.state.writer, writer)
+    t.alike([...watch.rooms.keys()].sort(), [brunoRoom, later].sort())
+
+    const room = bruno.account._room(later)
+    await until(
+      () => room.base.view.get('@capy/prekeys', { writer: watch.room(later).writer.key }),
+      'Bruno takes its prekey there'
+    )
+    await bruno.account.addMessage(later, 'In the new room', { at: Date.now() })
+    await until(() => synced(bruno), 'Bruno on the blind peer')
+    const [newest] = await watch.room(later).page({ limit: 1 })
+    t.is(newest.text, 'In the new room', 'and reads it')
+
+    const none = newCode()
+    const idle = watch.startLink({ code: none })
+    bruno.account.createWatchLink(none, { again: true })
+    t.alike((await idle.done).joined, [], 'nothing new, nothing changes')
+
+    await watch.close()
+    const again = new Watch(storage, {
+      relay: net.relay,
+      fetch,
+      blindPeers: [net.blindPeer],
+      members: false
+    })
+    t.teardown(() => again.close())
+    await again.ready()
+    t.is(again.room(later).name, 'Later', 'kept across a restart')
+  }
+)
+
 async function speak(person, roomId, { end = true } = {}) {
   const clipId = await person.account.startClip(roomId, { kind: 'voice' })
   for (const piece of recorded) await person.account.addClipChunk(roomId, clipId, piece)
@@ -62,6 +112,7 @@ test(
       await linked(t)
     t.alike(result.statuses, [0], 'its writer in the room')
     t.ok(watch.linked)
+    t.ok(fs.existsSync(path.join(storage, 'watch.json')), 'kept where the app looks at launch')
     t.alike(states, ['dialed', 'matched', 'asked', 'welcome', 'adding'], 'each step of the link')
     t.ok(/^Watch · [a-z0-9]{6}$/.test(label), 'how the account lists it')
     const writer = [...watch.rooms.values()][0].writer.key
