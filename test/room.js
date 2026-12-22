@@ -66,15 +66,15 @@ test('should show a person’s status from their own signed profile, the newest'
 })
 
 test(
-  'should show a status until it clears, from its own proof',
+  'should hide a status when it clears, from its own proof',
   { skip: !signable.profileExtra },
   async (t) => {
     const room = roomOf(null)
     const ana = await Identity.from(generateWords())
-    const profile = (status, at, clears, extra = true) => {
+    const profile = (status, at, clears = 0, by = ana) => {
       const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears }
-      value.proof = ana.sign(signable.profile(value))
-      if (extra) value.extraProof = ana.sign(signable.profileExtra(value))
+      value.proof = by.sign(signable.profile(value))
+      value.extraProof = by.sign(signable.profileExtra(value))
       return { name: '@capy/set-profile', value }
     }
     const w = { identity: ana.key }
@@ -87,12 +87,15 @@ test(
     )
     room._take(w, profile('🤒 Out sick', 7, Date.now() - 1))
     t.is(room.statusOf(ana.hex), null, 'and hidden after')
-    room._take(w, profile('🎧 Focus', 8, Date.now() - 1, false))
-    t.alike(
-      room.statusOf(ana.hex),
-      { text: '🎧 Focus', clears: null },
-      'an end without its own proof is none'
-    )
+    const bare = profile('🎧 Focus', 10, Date.now() + 60000)
+    bare.value.extraProof = null
+    room._take(w, bare)
+    t.is(room.statusOf(ana.hex), null, 'a time without its proof: refused, as the worker does')
+    const untimed = profile('🎧 Focus', 11)
+    room._take(w, untimed)
+    const timed = profile('🎧 Focus', 11, Date.now() + 60000)
+    room._take(w, timed)
+    t.is(room.statusOf(ana.hex).clears, timed.value.clears, 'the same profile with its time wins')
   }
 )
 
