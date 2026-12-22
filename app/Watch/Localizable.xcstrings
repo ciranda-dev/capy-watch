@@ -1049,28 +1049,6 @@
         }
       }
     },
-    "Bare, Holepunch, Apache License 2.0; QuickJS-NG, MIT License.": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bare, Holepunch, licença Apache 2.0; QuickJS-NG, licença MIT."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bare, Holepunch, licencia Apache 2.0; QuickJS-NG, licencia MIT."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bare من Holepunch، برخصة Apache 2.0؛ وQuickJS-NG برخصة MIT."
-          }
-        }
-      }
-    },
     "Call": {
       "localizations": {
         "pt-BR": {
@@ -1749,28 +1727,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "معدّلة"
-          }
-        }
-      }
-    },
-    "Figtree, JetBrains Mono and Noto Sans Arabic, SIL Open Font License 1.1.": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Figtree, JetBrains Mono e Noto Sans Arabic, SIL Open Font License 1.1."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Figtree, JetBrains Mono y Noto Sans Arabic, SIL Open Font License 1.1."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Figtree وJetBrains Mono وNoto Sans Arabic، رخصة SIL Open Font License 1.1."
           }
         }
       }
@@ -4499,28 +4455,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "متبقية"
-          }
-        }
-      }
-    },
-    "libwebp, Google, BSD 3-Clause License.": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "libwebp, Google, licença BSD de 3 cláusulas."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "libwebp, Google, licencia BSD de 3 cláusulas."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "libwebp من Google، برخصة BSD ذات البنود الثلاثة."
           }
         }
       }

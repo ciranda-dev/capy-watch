@@ -1,5 +1,5 @@
 {
-  "about": "What the watch app links that no package.json in its bundles says: the engine, the native libraries inside the addons, the Swift packages and the fonts. Each one's license files are kept under notices/native/<id>/ (the fonts' next to them); tools/notices.js writes app/Watch/Notices.txt from these and from every npm package the two worklet bundles hold.",
+  "about": "What the watch app links that no package.json in its bundles says: the engine, the native libraries inside the addons, the Swift packages and the fonts. Each one's license files are kept under notices/native/<id>/ (the fonts' next to them); tools/notices.js writes app/Watch/Notices.txt from these and from every npm package the two worklet bundles hold. notices/npm/<name>/ holds the license of a bundled npm package that ships none: its declared license with its package.json author's copyright.",
   "libraries": [
     {
       "id": "bare",

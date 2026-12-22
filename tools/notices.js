@@ -6,7 +6,8 @@ const Bundle = require('bare-bundle')
 const ROOT = path.join(__dirname, '..')
 const OUT = path.join(ROOT, 'app', 'Watch', 'Notices.txt')
 const BUNDLES = ['app/worklet.bundle', 'app/notification.bundle']
-const LICENSE = /^(licen[cs]e|copying|notice|patents)/i
+const LICENSE = /^(licen[cs]e|copying|notice|patents|apache|mit)/i
+const CODE = /\.(c?js|mjs|ts|json)$/i
 
 function packagesOf(file) {
   const bundle = Bundle.from(fs.readFileSync(path.join(ROOT, file)))
@@ -24,28 +25,30 @@ function packagesOf(file) {
 }
 
 function filesIn(dir) {
-  return fs
-    .readdirSync(dir)
-    .filter((name) => LICENSE.test(name) && fs.statSync(path.join(dir, name)).isFile())
-    .sort()
-    .map((name) => fs.readFileSync(path.join(dir, name), 'utf8'))
-}
-
-function standard(license) {
-  const ids = String(license || '').match(/[A-Za-z0-9.-]+/g) || []
-  return ids
-    .map((id) => path.join(ROOT, 'notices', 'texts', id + '.txt'))
-    .filter((file) => fs.existsSync(file))
-    .map((file) => fs.readFileSync(file, 'utf8'))
+  if (!fs.existsSync(dir)) return []
+  const files = []
+  for (const name of fs.readdirSync(dir).sort()) {
+    const file = path.join(dir, name)
+    if (/^licenses$/i.test(name) && fs.statSync(file).isDirectory()) files.push(...filesIn(file))
+    else if (LICENSE.test(name) && !CODE.test(name) && fs.statSync(file).isFile()) {
+      files.push(fs.readFileSync(file, 'utf8'))
+    }
+  }
+  return files
 }
 
 function notices() {
   const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  const project = fs.readFileSync(path.join(ROOT, 'app', 'project.yml'), 'utf8')
+  // the source offer in Settings names the app's version, this one package.json's
+  if (!project.includes('MARKETING_VERSION: "' + app.version + '"')) {
+    throw new Error('app/project.yml MARKETING_VERSION is not package.json version ' + app.version)
+  }
   const native = JSON.parse(fs.readFileSync(path.join(ROOT, 'notices', 'native.json'), 'utf8'))
   const texts = new Map()
   const textOf = (text) => {
     const clean = text.replace(/\r\n/g, '\n').trim()
-    const id = crypto.createHash('sha256').update(clean).digest('hex').slice(0, 8)
+    const id = crypto.createHash('sha256').update(clean).digest('hex').slice(0, 12)
     texts.set(id, clean)
     return id
   }
@@ -73,9 +76,8 @@ function notices() {
   const modules = [...dirs].map((dir) => {
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
     let ids = filesIn(dir).map(textOf)
-    // a package that ships no license file: the standard text of what it declares
-    if (ids.length === 0) ids = standard(pkg.license).map(textOf)
-    if (ids.length === 0) throw new Error('No license text for ' + path.relative(ROOT, dir))
+    if (ids.length === 0) ids = filesIn(path.join(ROOT, 'notices', 'npm', pkg.name)).map(textOf)
+    if (ids.length === 0) throw new Error('No license file for ' + pkg.name + ': add one to notices/npm/' + pkg.name)
     return pkg.name + ' ' + pkg.version + ', ' + (pkg.license || 'no license declared') + ' [' + ids.join(', ') + ']'
   })
   lines.push(...[...new Set(modules)].sort())

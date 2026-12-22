@@ -62,6 +62,7 @@
   },
   "devDependencies": {
     "bare": "^1.40.2",
+    "bare-bundle": "^1.12.0",
     "bare-fetch": "^3.5.0",
     "bare-http1": "^4.6.3",
     "bare-link": "^5.0.0",
