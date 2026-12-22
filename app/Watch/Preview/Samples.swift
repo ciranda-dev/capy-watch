@@ -34,6 +34,9 @@ enum Samples {
   static let northwind = OrgRow(id: "08" + String(repeating: "0", count: 62), name: "Northwind Logistics do Brasil")
   static let beta = OrgRow(id: "5e" + String(repeating: "0", count: 62), name: "Beta Studio")
   static let lume = OrgRow(id: "07" + String(repeating: "0", count: 62), name: "Lume")
+  static let shared = RoomRow(
+    id: "launch", name: "launch-q1", look: 2, org: beta, host: "Orbit Labs", preview: .text("Final cut is up"),
+    previewBy: "Inês", at: ago(40 * 60), unread: 3)
 
   static let orgRooms: [RoomRow] = [
     rooms[0], rooms[2],
@@ -123,6 +126,13 @@ struct GalleryView: View {
       RoomsScreen(state: .rooms(Array(Samples.orgRooms[1...3])), orgs: [Samples.acme, Samples.lume])
     case "rooms-no-map":
       RoomsScreen(state: .rooms(Samples.orgRooms.map { var row = $0; row.org = nil; return row }.sorted { $0.at! > $1.at! }))
+    case "rooms-shared":
+      RoomsScreen(state: .rooms([Samples.rooms[0], Samples.shared, Samples.orgRooms[5], Samples.orgRooms[6]]))
+    case "room-shared": RoomScreen(room: Samples.shared, messages: Array(Samples.messages[4...5]))
+    case "notification-shared":
+      NotificationScreen(
+        title: "launch-q1", text: "Inês: Final cut is up", opened: true,
+        org: OrgRow(id: Samples.beta.id, name: "Orbit Labs"), sharedWith: Samples.beta.name)
     case "room-org": RoomScreen(room: Samples.orgRooms[2], messages: Array(Samples.messages[4...5]), firstUnread: "5")
     case "room-org-long": RoomScreen(room: Samples.orgRooms[4], messages: Array(Samples.messages[4...5]))
     case "notification-org":

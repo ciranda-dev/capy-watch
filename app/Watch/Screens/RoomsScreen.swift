@@ -105,7 +105,7 @@ struct RoomGroupHead: View {
   var body: some View {
     HStack(spacing: 6) {
       if let org {
-        OrgMark(org: org)
+        OrgMark(name: org.name)
         Text(verbatim: org.name)
       } else {
         Text("Personal")
@@ -131,7 +131,7 @@ struct RoomRowView: View {
     let p = theme.palette
     let unread = row.unread > 0
     Button(action: action) {
-      // two lines, so a 40 mm watch (162 points wide) still shows most of a name and the whole last line
+      // two lines (a shared room's host tag a third), so a 40 mm watch (162 points wide) still shows most of a name and the whole last line
       HStack(alignment: .top, spacing: 8) {
         CapyAvatar(name: row.name, look: row.look, photo: row.photo, size: 30, dark: row.muted)
         VStack(alignment: .leading, spacing: 1) {
@@ -158,6 +158,9 @@ struct RoomRowView: View {
             if row.muted && !unread { CapyIcon(.bellOff, size: 12).foregroundStyle(p.text4) }
             if unread { CapyBadge(count: row.unread, muted: row.muted) }
           }
+          if let host = row.host, let org = row.org {
+            OrgTag(name: host, sharedWith: org.name).padding(.top, 3)
+          }
         }
       }
       .padding(.horizontal, 5)
@@ -172,7 +175,9 @@ struct RoomRowView: View {
 
   private var accessibility: Text {
     var s = row.name
-    if let org = row.org { s += ", \(org.name)" }
+    if let org = row.org {
+      s += ", " + (row.host.map { String(localized: "Room of \($0), shared with \(org.name)") } ?? org.name)
+    }
     if row.unread > 0 { s += ", \(row.unread) unread" }
     if row.pinned { s += ", pinned" }
     if row.muted { s += ", muted" }

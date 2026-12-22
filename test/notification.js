@@ -58,7 +58,18 @@ test('should answer a push even when watch.json can’t be read, and with its ro
     orgs: [],
     others: [{ id: 'acme', name: 'Acme', rooms: [b4a.toString(crypto.discoveryKey(key), 'hex')] }]
   })
-  t.alike((await answer(base64)).org, { id: 'acme', name: 'Acme' })
+  t.alike((await answer(base64)).org, { id: 'acme', name: 'Acme', host: null })
+
+  const topic = b4a.toString(crypto.discoveryKey(key), 'hex')
+  await state.write(gateways, {
+    orgs: [],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [topic], hosts: { [topic]: 'Acme' } }]
+  })
+  t.alike(
+    (await answer(base64)).org,
+    { id: 'beta', name: 'Beta Studio', host: 'Acme' },
+    'a shared room: its host’s name'
+  )
 
   fs.writeFileSync(gateways, 'not json')
   const unread = await answer(base64)

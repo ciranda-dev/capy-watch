@@ -151,12 +151,24 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const discoveryKey = b4a.toString(watch.server.watch.room(roomId).discoveryKey, 'hex')
   const acme = { id: 'acme', name: 'Acme' }
   const gateways = {
-    orgs: [{ ...acme, gateway: own.relay, blindPeers: [], rooms: [discoveryKey] }],
+    orgs: [
+      {
+        ...acme,
+        gateway: own.relay,
+        blindPeers: [],
+        rooms: [discoveryKey],
+        hosts: { [discoveryKey]: 'Globex' }
+      }
+    ],
     others: [{ id: 'beta', name: 'Beta Studio', rooms: [] }]
   }
   pushed.length = 0
   t.alike((await watch.call('setGateways', gateways)).result, {})
-  t.alike((await watch.call('rooms')).result[0].org, acme, 'the room named as its organization’s')
+  t.alike(
+    (await watch.call('rooms')).result[0].org,
+    { ...acme, host: 'Globex' },
+    'a room shared with its organization, named by its host'
+  )
   t.alike((await watch.call('orgs')).result, [acme, { id: 'beta', name: 'Beta Studio' }])
   await until(() => pushed.length === 2, 'each gateway told')
   t.alike(

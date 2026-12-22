@@ -118,7 +118,7 @@ struct RoomScreen: View {
         let pin = messages.filter { $0.pinned != nil }.max { $0.pinned! < $1.pinned! }
         if room.org != nil || pin != nil {
           VStack(alignment: .leading, spacing: 4) {
-            if let org = room.org { OrgTag(org: org) }
+            if let org = room.org { OrgTag(name: room.host ?? org.name, sharedWith: room.host.map { _ in org.name }) }
             if let pin {
               Button { withAnimation { reader.scrollTo(pin.id, anchor: .center) } } label: { PinnedLine(message: pin) }
                 .buttonStyle(.plain)

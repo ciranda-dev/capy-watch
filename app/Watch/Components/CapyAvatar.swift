@@ -49,13 +49,13 @@ struct CapyAvatar: View {
 }
 
 struct OrgMark: View {
-  let org: OrgRow
+  let name: String
   var size: CGFloat = 18
   @Environment(\.theme) private var theme
 
   var body: some View {
     let p = theme.palette
-    Text(CapyAvatar.initial(org.name))
+    Text(CapyAvatar.initial(name))
       .font(CapyFont.sans(size * 0.55, .extrabold))
       .foregroundStyle(p.onAccent)
       .frame(width: size, height: size)
@@ -65,20 +65,22 @@ struct OrgMark: View {
 }
 
 struct OrgTag: View {
-  let org: OrgRow
+  let name: String
+  var sharedWith: String? = nil // a shared room: name is its host's
   @Environment(\.theme) private var theme
 
   var body: some View {
     let p = theme.palette
     HStack(spacing: 5) {
-      OrgMark(org: org, size: 16)
-      Text(verbatim: org.name).font(Type.pill).foregroundStyle(p.text2).lineLimit(1)
+      OrgMark(name: name, size: 16)
+      Text(verbatim: name).font(Type.pill).foregroundStyle(p.text2).lineLimit(1)
+      if sharedWith != nil { CapyIcon(.link, size: 11).foregroundStyle(p.text3) }
     }
     .padding(.leading, 2)
     .padding(.trailing, 8)
     .padding(.vertical, 2)
     .background(p.accentSoft, in: Capsule())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("Room of \(org.name)"))
+    .accessibilityLabel(sharedWith.map { Text("Room of \(name), shared with \($0)") } ?? Text("Room of \(name)"))
   }
 }

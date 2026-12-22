@@ -49,6 +49,7 @@ struct RoomRow: Identifiable, Hashable {
   var name: String
   var look: Int
   var org: OrgRow? = nil
+  var host: String? = nil // a room another organization shares with org
   var photo: Data? = nil
   var preview: Preview = .none
   var previewBy: String? = nil

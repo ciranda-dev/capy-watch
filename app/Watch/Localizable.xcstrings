@@ -3029,6 +3029,28 @@
         }
       }
     },
+    "Room of %@, shared with %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sala de %1$@, compartilhada com %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sala de %1$@, compartida con %2$@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غرفة %1$@، مشتركة مع %2$@"
+          }
+        }
+      }
+    },
     "Rooms": {
       "localizations": {
         "pt-BR": {

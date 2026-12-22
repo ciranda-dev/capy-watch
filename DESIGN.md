@@ -15,11 +15,13 @@ peers that keep the rooms, to the words device while linking, and to members onl
 
 **A gateway for each organization.** The build names one gateway (`CapyRelayURL`) and its blind peers; the link and
 every room go through it until the app is given a map,
-`setGateways { orgs: [{ id, name, gateway, blindPeers, rooms }], others: [{ id, name, rooms }] }` (`lib/gateways.js`),
+`setGateways { orgs: [{ id, name, gateway, blindPeers, rooms, hosts }], others: [{ id, name, rooms, hosts }] }` (`lib/gateways.js`),
 each room named by its discovery key in hex. `others` are the organizations with no gateway of their own: their rooms
 stay on the build's, and a build from before them reads the map without them. An organization's `id` and `name` are
 what the room list, a room and its notifications show it by (`rooms` gives each room's `org`, `orgs` lists them, the
-notification's worklet reads the kept map); an iPhone that names none leaves its rooms unlabelled. A room an organization in `orgs` names goes through that
+notification's worklet reads the kept map); an iPhone that names none leaves its rooms unlabelled. `hosts`
+(`{ [room]: hostName }`, each one of its `rooms`) are the rooms another organization shares with it: they go with its
+rooms and are labelled with the host's name. A room an organization in `orgs` names goes through that
 organization's gateway
 (and its blind peers, or the build's when it names none), each gateway on a session of its own (`lib/network.js`), and
 a room no organization names stays on the build's. The map is kept in `gateways.json`; when it changes, a room that
