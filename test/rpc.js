@@ -177,6 +177,20 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   )
 
   t.alike((await watch.call('reconnect')).result, {}, 'nothing to do while its session lives')
+  const later = await ana.account.addRoom('Later', { at: Date.now() })
+  const second = { nameplate: '4821', secret: 'QK7M3X' }
+  t.is((await watch.call('startLink', second)).error, 'Already linked')
+  pushed.length = 0
+  ana.account.createWatchLink(second, { again: true })
+  t.alike(
+    (await watch.call('linkAgain', second)).result,
+    { joined: [later], ended: 'linked' },
+    'linked again by its iPhone: the room joined since'
+  )
+  await until(() => pushed.length > 0, 'its topic told')
+  t.is(pushed.pop()[2].length, 2)
+  t.is((await watch.call('rooms')).result.length, 2)
+
   t.alike((await watch.call('erase')).result, {})
   t.alike((await watch.call('state')).result, { linked: false })
   t.alike(pushed.pop(), [net.relay, token, []], 'no topics once erased')

@@ -26,6 +26,7 @@ final class Client {
   private var stopped = false // the last worklet stopped: the next one is told the APNs token again
   private var restartedAt: ContinuousClock.Instant?
   private var answered = false
+  private var again: LinkCode?
   private var token: String?
   private var gateways: String?
   private var polling: Task<Void, Never>?
@@ -93,7 +94,9 @@ final class Client {
       return
     }
     model.startLink = { [weak self] in self?.startLink() }
-    Phone.shared.onLink = { [weak self] code in self?.linkFromPhone(code) }
+    Phone.shared.onLink = { [weak self] code, again in
+      if again { self?.linkAgain(code) } else { self?.linkFromPhone(code) }
+    }
     Phone.shared.onGateways = { [weak self] gateways in self?.setGateways(gateways) }
     Phone.shared.start()
     model.cancelLink = { [weak self] in Task { await self?.cancelLink() } }
@@ -136,7 +139,11 @@ final class Client {
       if before.known(state?.linked, asked: shown) { answered = true }
       model.phase = before.after(state?.linked, asked: shown)
       guard before == shown, let state else { return }
-      if state.linked { await reload() }
+      if state.linked {
+        await reload()
+        if let code = again { linkAgain(code) }
+      }
+      again = nil
       #if DEBUG
       // a simulator can't be tapped: `-autoLink 1` presses "Link to my account"
       if UserDefaults.standard.bool(forKey: "autoLink"), !state.linked {
@@ -205,6 +212,27 @@ final class Client {
     guard let model, model.phase != .linked, !linking else { return }
     model.phase = .linking
     startLink(code)
+  }
+
+  // nothing is shown: the rooms the account joined since the link come into the list
+  private func linkAgain(_ code: LinkCode) {
+    guard model?.phase == .linked else { return }
+    // a code that woke the app comes before the worklet's first answer: open() runs it then
+    guard answered else {
+      again = code
+      return
+    }
+    again = nil
+    Task {
+      do {
+        let params = ["nameplate": code.nameplate, "secret": code.secret]
+        let link: Joined = try await busy { try await self.worklet().call("linkAgain", params) }
+        if link.ended != "linked" { log.notice("linked again: \(link.ended, privacy: .public)") }
+        if !link.joined.isEmpty { await busy { await self.reload() } }
+      } catch {
+        log.error("linkAgain: \(error.localizedDescription, privacy: .public)")
+      }
+    }
   }
 
   private func startLink(_ given: LinkCode? = nil) {
@@ -596,6 +624,7 @@ final class Client {
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
   private struct Org: Decodable { let id, name: String }
   private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org? }
+  private struct Joined: Decodable { let joined: [String]; let ended: String }
   private struct Sent: Decodable { let id: String; let held: Bool }
   private struct Held: Decodable { let held: Bool }
   private struct File: Decodable { let data: String }

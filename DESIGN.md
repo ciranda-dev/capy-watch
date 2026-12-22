@@ -29,8 +29,12 @@ drop a core, and a gateway with no room left is closed. Each gateway takes the p
 (`WKRunsIndependentlyOfCompanionApp`): with no iPhone app it links with the code it shows, as before. Over
 WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret }`, a
 code it chose and already typed into its own link, and the watch, not linked, starts its link with it
-(`startLink { nameplate, secret }`); and an application context `{ gateways }`, the JSON of the `setGateways` map,
-which the watch applies whenever it changes and again after an erase.
+(`startLink { nameplate, secret }`). With `again` the code is for a watch already linked (`linkAgain`): it runs the
+same link with the device key and the account key it kept, the account's device (capy-worker's
+`watch-link-start { again: true }`) asks nobody, since the key proven in Noise is the one the watch's lineage attests,
+and adds it to the rooms it isn't in. The iPhone does that by itself at its start and each time its rooms grow, so a
+room joined after the link reaches the watch once both are in reach. It also sends an application context
+`{ gateways }`, the JSON of the `setGateways` map, which the watch applies whenever it changes and again after an erase.
 
 | piece                | where                              | what                                                                                                       |
 | -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -213,7 +217,8 @@ What only apply decides, which it doesn't see:
 - **The room's order and first-id-wins**: it orders by the time each author put in the id, and takes the first copy
   of an id it reads, newest first.
 - **Edits, reactions, pins, renames, the room's picture, calls, polls, files other than photos**: not read yet.
-- **Rooms made after the link, the account's mutes, its own removal**: not read yet (below).
+- **The account's mutes, its own removal**: not read yet (below). A room made after the link comes when the iPhone
+  links the watch again (above), not by itself.
 
 In a room the person owns, moderation is theirs; the gaps matter in rooms others run. Ways to close them, none built:
 read the signed records that carry them (bans, mutes, roles, revocations) from the writers and apply those few rules
@@ -243,10 +248,10 @@ The watch's side of capy-worker is on its main (`watchchannel.js`, `watchlink.js
    of a writer names the same keys core): one request more per writer. Reading back for it instead read every block
    of a writer whose only prekey came before its messages (the first measured set: 217 blocks for the newest 50 of
    200, 1,019 of 1,000), now fixed.
-2. Rooms after the link: the welcome has the account's key and encryption key, so the watch can read the account's
-   writers as it reads a room's (its `add-room` records carry each room's invite) and join a new room through
-   blind-pairing with any member online (above); renames, the account's mutes, the watch's own removal from there
-   too.
+2. Rooms after the link with no iPhone: the welcome has the account's key and encryption key, so the watch can read
+   the account's writers as it reads a room's (its `add-room` records carry each room's invite) and join a new room
+   through blind-pairing with any member online (above); renames, the account's mutes, the watch's own removal from
+   there too. Today they come only when its iPhone links it again.
 
 ## The app
 
@@ -255,7 +260,7 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
 - **The worklet** (`app/worklet.js`): capy-watch through bare-kit-swift, on a thread of its own, as `bare-watchos` runs
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
-  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `cancelLink`, `rooms`, `orgs`, `page`, `file`,
+  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `linkAgain`, `cancelLink`, `rooms`, `orgs`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
   `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.

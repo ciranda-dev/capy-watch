@@ -5,7 +5,7 @@ const crypto = require('hypercore-crypto')
 const Corestore = require('corestore')
 const b4a = require('b4a')
 const z32 = require('z32')
-const { STATUS, LINK_FOR, codeOf } = require('capy-worker/lib/watchlink')
+const { STATUS, LINK_FOR, REACH_FOR, codeOf } = require('capy-worker/lib/watchlink')
 const { LinkChannel } = require('capy-worker/lib/watchchannel')
 const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
@@ -145,20 +145,28 @@ class Watch extends ReadyResource {
     return this.state !== null
   }
 
-  // the iPhone it is the companion of can choose the code and type it itself
+  // the iPhone it is the companion of can choose the code and type it itself; linked already, it is the same
+  // watch again, for the rooms the account joined since
   startLink({ onstate, code: given = null } = {}) {
     const code = given ? phoneCode(given) : newCode()
-    const device = crypto.keyPair()
-    const account = crypto.randomBytes(32) // its key in the account's list, which it never writes
+    const again = this.linked
+    const device = again ? this.state.device : crypto.keyPair()
+    // its key in the account's list, which it never writes
+    const account = again ? this.state.writer : crypto.randomBytes(32)
     const writerFor = (room) => writerKey(this.store, device, room)
     const mailbox = new LinkChannel(this.swarm)
     let expired = false
-    const timer = setTimeout(() => {
-      expired = true
-      mailbox.close()
-    }, LINK_FOR)
+    // nobody waits on a link made again: a code that came late is dropped soon
+    const timer = setTimeout(
+      () => {
+        expired = true
+        mailbox.close()
+      },
+      again ? REACH_FOR : LINK_FOR
+    )
     this.linking = mailbox
-    const done = link(this.swarm, code, { device, account, writerFor, mailbox, onstate })
+    const identity = again ? this.state.identity : null
+    const done = link(this.swarm, code, { device, account, identity, writerFor, mailbox, onstate })
       .finally(() => {
         clearTimeout(timer)
         if (this.linking === mailbox) this.linking = null
@@ -166,27 +174,41 @@ class Watch extends ReadyResource {
       .then((result) =>
         expired && !result.statuses
           ? { ...result, expired }
-          : this._linked(result, { device, account })
+          : again
+            ? this._joined(result)
+            : this._linked(result, { device, account })
       )
     return {
       code,
       label: 'Watch · ' + z32.encode(account).slice(0, 6),
-      expires: Date.now() + LINK_FOR,
+      expires: Date.now() + (again ? REACH_FOR : LINK_FOR),
       done,
       cancel: () => mailbox.close()
     }
   }
 
+  // a room is kept only once it opened: one that can't open would stop every start of the watch
+  async _joined(result) {
+    if (!result.statuses) return result
+    const joined = []
+    try {
+      for (const data of addedIn(result)) {
+        if (this.rooms.has(data.id)) continue
+        await this._openRoom(data)
+        this.state.rooms.push(data)
+        joined.push(data.id)
+      }
+    } finally {
+      if (joined.length > 0) await this._save()
+    }
+    await this._publish()
+    return { ...result, joined }
+  }
+
   async _linked(result, { device, account }) {
     if (!result.statuses) return result
     const { welcome } = result
-    const rooms = []
-    result.statuses.forEach((status, i) => {
-      if (status !== STATUS.added) return
-      const room = welcome.rooms[result.writers[i].room]
-      const head = result.heads[i]?.key ? result.heads[i] : null
-      rooms.push({ ...room, head, mine: { prekeys: [] } })
-    })
+    const rooms = addedIn(result)
     const linked = {
       identity: welcome.identity,
       lineage: welcome.lineage,
@@ -226,19 +248,17 @@ class Watch extends ReadyResource {
   }
 
   async _openRooms() {
-    const signer = {
-      device: this.state.device,
-      lineage: this.state.lineage,
-      identity: this.state.identity
-    }
-    for (const data of this.state.rooms) {
-      const room = new Room(this.store, data, signer, () => this._save())
-      await room.open()
-      this.rooms.set(room.id, room)
-      this._join(room)
-    }
+    for (const data of this.state.rooms) await this._openRoom(data)
     this.rotating = setInterval(() => this._publish(), ROTATE_CHECK)
     this._publish()
+  }
+
+  async _openRoom(data) {
+    const { device, lineage, identity } = this.state
+    const room = new Room(this.store, data, { device, lineage, identity }, () => this._save())
+    await room.open()
+    this.rooms.set(room.id, room)
+    this._join(room)
   }
 
   room(id) {
@@ -289,6 +309,17 @@ class Watch extends ReadyResource {
     for (const network of this.networks.values()) await network.close()
     await this.store.close()
   }
+}
+
+// the rooms a link added this watch to, each with the block its first one links
+function addedIn({ welcome, statuses, writers, heads }) {
+  const rooms = []
+  statuses.forEach((status, i) => {
+    if (status !== STATUS.added) return
+    const head = heads[i]?.key ? heads[i] : null
+    rooms.push({ ...welcome.rooms[writers[i].room], head, mine: { prekeys: [] } })
+  })
+  return rooms
 }
 
 function phoneCode(code) {

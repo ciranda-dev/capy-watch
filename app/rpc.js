@@ -97,6 +97,23 @@ function serve(stream, open, { push = null } = {}) {
       return { ...run.code, label: run.label, expires: run.expires }
     },
 
+    // linked, its iPhone links it again with a code it chose: it answers once the rooms joined since are here
+    async linkAgain({ nameplate, secret }) {
+      if (!watch.linked) throw new Error('Not linked')
+      if (linking) cancel(linking) // the newest code is the one its iPhone still waits on
+      const run = watch.startLink({ code: { nameplate, secret } })
+      linking = run
+      try {
+        const result = await run.done
+        return { joined: result.joined ?? [], ended: endOf(result, run).state }
+      } finally {
+        if (linking === run) linking = null
+        // also for the rooms opened before one failed
+        listen()
+        register().catch((err) => emit('error', { message: err.message }))
+      }
+    },
+
     async cancelLink() {
       if (linking) await cancel(linking)
       return {}
