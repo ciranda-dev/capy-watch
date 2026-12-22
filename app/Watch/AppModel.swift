@@ -5,13 +5,14 @@ import SwiftUI
 @Observable
 final class AppModel {
   enum Phase: Hashable {
+    case opening
     case notLinked
     case linking
     case linked
     case broken(StateKind)
   }
 
-  var phase: Phase = .notLinked
+  var phase: Phase = .opening
   var link: LinkState = .idle
   var connection: Connection = .ok
   var rooms: RoomsState = .loading
@@ -46,6 +47,20 @@ final class AppModel {
   }
 }
 
+extension AppModel.Phase {
+  // the worklet's answer (nil: none) to the phase shown when it was asked; one the person left meanwhile stays left
+  func after(_ linked: Bool?, asked shown: Self) -> Self {
+    guard self == shown else { return self }
+    guard let linked else { return .broken(.didntOpen) }
+    return linked ? .linked : .notLinked
+  }
+
+  // past watch.json's guess: the worklet answered, or the person left it for a link or a removal that asks it again
+  func known(_ linked: Bool?, asked shown: Self) -> Bool {
+    linked != nil || self != shown
+  }
+}
+
 struct ReplyFocus: Equatable {
   let roomId: String
   let draft: String?
@@ -73,6 +88,8 @@ struct RootView: View {
     let theme = Theme()
     Group {
       switch model.phase {
+      case .opening:
+        Color.clear
       case .notLinked, .linking:
         NavigationStack {
           LinkScreen(

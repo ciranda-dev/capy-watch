@@ -20,7 +20,7 @@ struct RoomsScreen: View {
         switch state {
         case .loading:
           HStack(spacing: 6) {
-            ProgressView().controlSize(.small)
+            ProgressView().controlSize(.small).fixedSize()
             Text("Opening your rooms…").font(Type.small).foregroundStyle(p.text3)
           }
           .padding(.top, 20)

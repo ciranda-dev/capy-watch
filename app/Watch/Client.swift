@@ -25,6 +25,7 @@ final class Client {
   private var inFlight = 0 // sends and replies: the worklet isn't suspended under them
   private var stopped = false // the last worklet stopped: the next one is told the APNs token again
   private var restartedAt: ContinuousClock.Instant?
+  private var answered = false
   private var token: String?
   private var gateways: String?
   private var polling: Task<Void, Never>?
@@ -86,6 +87,7 @@ final class Client {
     self.model = model
     model.pushFailed = pushFailed
     if Self.relay.isEmpty {
+      model.phase = .notLinked
       model.connection = .noGateway
       model.startLink = { [weak model] in model?.link = .noGateway }
       return
@@ -105,6 +107,8 @@ final class Client {
     model.tryAgain = { [weak self] in self?.open() }
     MediaCenter.shared.fetchPhoto = { [weak self] key in try await self?.photo(key) }
     MediaCenter.shared.fetchVoice = { [weak self] key in try await self?.voice(key) }
+    // from what is kept, not the worklet, which takes seconds to start on a watch
+    model.phase = Storage.folder.map(Storage.linked(in:)) == true ? .linked : .notLinked
     open()
   }
 
@@ -114,26 +118,25 @@ final class Client {
       model.phase = .broken(.didntStart)
       return
     }
+    let shown = model.phase
     Task {
       var state: State?
       // the notification extension's worklet may hold the store a moment
-      for delay in [0, 1, 3] where state == nil {
+      for delay in [0, 1, 3] where state == nil && model.phase == shown {
         if delay > 0 {
           restart()
           try? await Task.sleep(for: .seconds(delay))
         }
         state = await call("state")
       }
-      guard let state else {
-        model.phase = .broken(.didntOpen)
-        return
+      if let state, shown == .linked || shown == .notLinked, state.linked != (shown == .linked) {
+        log.error("watch.json and the worklet disagree on the link")
       }
-      if state.linked {
-        model.phase = .linked
-        await reload()
-      } else if case .broken = model.phase {
-        model.phase = .notLinked
-      }
+      let before = model.phase
+      if before.known(state?.linked, asked: shown) { answered = true }
+      model.phase = before.after(state?.linked, asked: shown)
+      guard before == shown, let state else { return }
+      if state.linked { await reload() }
       #if DEBUG
       // a simulator can't be tapped: `-autoLink 1` presses "Link to my account"
       if UserDefaults.standard.bool(forKey: "autoLink"), !state.linked {
@@ -182,6 +185,7 @@ final class Client {
   }
 
   private func reconnect() async {
+    guard answered else { return }
     let restarted = started == nil
     do {
       try await worklet().call("reconnect")
@@ -554,7 +558,7 @@ final class Client {
   }
 
   func open(room: String) {
-    guard let model, model.phase == .linked else { return }
+    guard let model, answered, model.phase == .linked else { return }
     model.openRoom = room
   }
 

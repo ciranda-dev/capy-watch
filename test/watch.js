@@ -62,6 +62,7 @@ test(
       await linked(t)
     t.alike(result.statuses, [0], 'its writer in the room')
     t.ok(watch.linked)
+    t.ok(fs.existsSync(path.join(storage, 'watch.json')), 'kept where the app looks at launch')
     t.alike(states, ['dialed', 'matched', 'asked', 'welcome', 'adding'], 'each step of the link')
     t.ok(/^Watch · [a-z0-9]{6}$/.test(label), 'how the account lists it')
     const writer = [...watch.rooms.values()][0].writer.key
