@@ -350,16 +350,53 @@ test('should take no join replayed for a writer it already follows', async (t) =
   t.ok(room.records.left(hex(carla.key), 3500), 'her old join, sent again, doesn’t bring her back')
 })
 
-test('should take back who left and was let in again with a new writer, before the link or after', async (t) => {
+test('should take back who left before the link from the link on, and nobody by an old join sent again', async (t) => {
   const { ana, carla, records, writers } = await people()
   const old = hex(crypto.randomBytes(32))
   const again = crypto.randomBytes(32)
   records.known(old, hex(carla.key))
   records.known(hex(again), hex(carla.key))
+  records.linked(5000)
   records.take('@capy/leave-room', sign(carla, 'departure', { at: 2000 }), old, hex(carla.key))
   records.joined(join(carla, again, 3000), writers.ana, hex(ana.key))
+  const after = message(carla, 5500)
+  t.absent(
+    records.refused(after.m, after.signed),
+    'the link named her writer: she was in the room then'
+  )
+
+  records.take('@capy/leave-room', sign(carla, 'departure', { at: 6000 }), old, hex(carla.key))
+  records.joined(join(carla, again, 7000), writers.ana, hex(ana.key))
+  records.joined(join(carla, b4a.from(old, 'hex'), 7000), writers.ana, hex(ana.key))
+  const resent = message(carla, 7500)
+  t.ok(
+    records.refused(resent.m, resent.signed),
+    'a join of a writer the link named, sent again, brings her back no more'
+  )
+})
+
+test('should judge only the first join of a writer, whatever time a copy says', async (t) => {
+  const { ana, carla, records, writers } = await people()
+  const fresh = crypto.randomBytes(32)
+  records.take(
+    '@capy/leave-room',
+    sign(carla, 'departure', { at: 2000 }),
+    writers.carla,
+    hex(carla.key)
+  )
+  const real = join(carla, fresh, 3000)
+  records.joined({ ...real, at: 9000 }, writers.ana, hex(ana.key))
+  records.joined(real, writers.ana, hex(ana.key))
   const back = message(carla, 3500)
-  t.absent(records.refused(back.m, back.signed), 'the link named both her writers, and she is back')
+  t.absent(
+    records.refused(back.m, back.signed),
+    'back from her real join, a later copy notwithstanding'
+  )
+  const poll = message(ana, 2500)
+  t.absent(
+    records.mayVote(hex(carla.key), poll.m.at),
+    'and no vote on a poll from before she came in'
+  )
 })
 
 test('should count as an arrival only a first writer or a comeback, not a second device', async (t) => {
@@ -425,4 +462,45 @@ test('should take back a reaction while muted, and write a reply on its prekeys 
   t.alike(written, [['@capy/set-reaction', false]], 'taken back, as apply takes it')
   room._scan = () => t.fail('a reply waits for no history')
   await room.page({ limit: 1, scan: false })
+})
+
+test('should keep the room’s new name, and the records before the writers they judge', async (t) => {
+  const { Room } = require('../lib/room')
+  const { ana, carla } = await people()
+  const device = crypto.keyPair()
+  const data = {
+    id: 'room',
+    name: 'Design',
+    key: b4a.from(ROOM, 'hex'),
+    encryptionKey: crypto.randomBytes(32),
+    topic: b4a.from(TOPIC, 'hex'),
+    members: [],
+    writers: [],
+    prekeys: [],
+    mine: { prekeys: [] }
+  }
+  const order = []
+  const core = { on() {}, ready: () => Promise.resolve() }
+  const room = new Room(
+    { get: () => core },
+    data,
+    { device, lineage: null, identity: device.publicKey },
+    () => Promise.resolve(order.push('watch.json'))
+  )
+  room.log = { append: () => Promise.resolve(order.push('records')) }
+  room.records.take('@capy/set-owner', sign(ana, 'owner', { at: 1 }), ROOM, hex(ana.key))
+  room.records.take(
+    '@capy/rename-room',
+    sign(ana, 'rename', { name: 'Design team', at: 2 }),
+    ROOM,
+    hex(ana.key)
+  )
+  room._joined(join(carla, crypto.randomBytes(32), 3), {
+    key: crypto.randomBytes(32),
+    identity: ana.key
+  })
+  await room._keep()
+  t.is(data.shownName, 'Design team', 'a rename read from the log is kept for notifications too')
+  t.alike(order, ['records', 'watch.json'], 'its add-writer kept before the writer it added')
+  t.ok(data.writers[0].joined, 'and that writer is never taken for one the link named')
 })
