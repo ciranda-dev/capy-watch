@@ -56,7 +56,7 @@ BARE_WATCHOS=../bare-watchos ./build.sh
 It links that checkout's Bare Kit (QuickJS-NG) and takes its watchOS prebuilds, builds the other addons the worklets
 load, links them and packs the worklets (`app/worklet.bundle`, `app/notification.bundle`), generates the Xcode project
 and builds the app for the watchOS simulator and, unsigned, for watchOS devices. After a change to the JavaScript,
-`./build.sh bundle app`.
+`./build.sh bundle app`; after a dependency changes, `npm run notices` first.
 
 The relay and the blind peers are build settings: `CAPY_RELAY_URL` (https in a release; a Debug build names
 `http://127.0.0.1:49443`) and `CAPY_BLIND_PEERS`, comma separated:

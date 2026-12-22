@@ -112,6 +112,8 @@ step_bundle() {
       done
     done
   } > "$ROOT/app/addons/addons.yml"
+  # the notices the app shows name what these bundles hold: a stale one stops the build
+  (cd "$ROOT" && node tools/notices.js --check)
 }
 
 xcode() {

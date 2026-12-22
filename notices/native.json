@@ -1,0 +1,113 @@
+{
+  "about": "What the watch app links that no package.json in its bundles says: the engine, the native libraries inside the addons, the Swift packages and the fonts. Each one's license files are kept under notices/native/<id>/ (the fonts' next to them); tools/notices.js writes app/Watch/Notices.txt from these and from every npm package the two worklet bundles hold.",
+  "libraries": [
+    {
+      "id": "bare",
+      "name": "Bare",
+      "by": "Holepunch",
+      "license": "Apache-2.0",
+      "in": "the engine the worklets run in"
+    },
+    {
+      "id": "bare-kit",
+      "name": "Bare Kit",
+      "by": "Holepunch",
+      "license": "Apache-2.0",
+      "in": "the engine the worklets run in"
+    },
+    {
+      "id": "bare-kit-swift",
+      "name": "bare-kit-swift",
+      "by": "Holepunch",
+      "license": "Apache-2.0",
+      "in": "the app's bridge to Bare Kit"
+    },
+    {
+      "id": "quickjs-ng",
+      "name": "QuickJS-NG",
+      "by": "the QuickJS-NG authors",
+      "license": "MIT",
+      "in": "the JavaScript engine of Bare Kit on watchOS"
+    },
+    {
+      "id": "libqjsng",
+      "name": "libqjsng",
+      "by": "Holepunch",
+      "license": "Apache-2.0",
+      "in": "the JavaScript engine of Bare Kit on watchOS"
+    },
+    {
+      "id": "libuv",
+      "name": "libuv",
+      "by": "the libuv project",
+      "license": "MIT",
+      "in": "Bare's event loop"
+    },
+    {
+      "id": "libsodium",
+      "name": "libsodium",
+      "by": "Frank Denis",
+      "license": "ISC",
+      "in": "sodium-native"
+    },
+    {
+      "id": "boringssl",
+      "name": "BoringSSL",
+      "by": "Google",
+      "license": "Apache-2.0",
+      "in": "bare-crypto"
+    },
+    {
+      "id": "rocksdb",
+      "name": "RocksDB",
+      "by": "Meta Platforms",
+      "license": "Apache-2.0 AND BSD-3-Clause",
+      "in": "rocksdb-native (its LevelDB part under the BSD license)"
+    },
+    {
+      "id": "hdrhistogram",
+      "name": "HdrHistogram_c",
+      "by": "Gil Tene, Michael Barker and Matt Warren",
+      "license": "CC0-1.0 OR BSD-2-Clause",
+      "in": "bare-performance"
+    },
+    {
+      "id": "zlib",
+      "name": "zlib",
+      "by": "Jean-loup Gailly and Mark Adler",
+      "license": "Zlib",
+      "in": "bare-performance"
+    },
+    {
+      "id": "libwebp",
+      "name": "libwebp",
+      "by": "Google",
+      "license": "BSD-3-Clause",
+      "in": "the app's WebP previews"
+    },
+    {
+      "id": "libwebp-xcode",
+      "name": "libwebp-Xcode",
+      "by": "SDWebImage",
+      "license": "BSD-3-Clause",
+      "in": "the app's WebP previews (the Swift package of libwebp)"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "Figtree",
+      "license": "OFL-1.1",
+      "file": "app/Watch/Design/Fonts/Figtree-OFL.txt"
+    },
+    {
+      "name": "JetBrains Mono",
+      "license": "OFL-1.1",
+      "file": "app/Watch/Design/Fonts/JetBrainsMono-OFL.txt"
+    },
+    {
+      "name": "Noto Sans Arabic",
+      "license": "OFL-1.1",
+      "file": "app/Watch/Design/Fonts/NotoSansArabic-OFL.txt"
+    }
+  ]
+}

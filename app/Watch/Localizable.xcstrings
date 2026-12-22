@@ -1269,6 +1269,28 @@
         }
       }
     },
+    "Capy is open-source software under the AGPL-3.0-only. The source code of this version is at %@.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Capy é software de código aberto sob a AGPL-3.0-only. O código-fonte desta versão está em %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy es software de código abierto bajo la AGPL-3.0-only. El código fuente de esta versión está en %@."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy برنامج مفتوح المصدر بموجب رخصة AGPL-3.0-only. الشيفرة المصدرية لهذا الإصدار موجودة في %@."
+          }
+        }
+      }
+    },
     "Capy's gateway and Apple's push only ever carry them sealed. Nothing of what you read or write is kept anywhere but on your devices.": {
       "localizations": {
         "pt-BR": {
@@ -2497,6 +2519,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح غرفي"
+          }
+        }
+      }
+    },
+    "Open-source licenses": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licenças de código aberto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licencias de código abierto"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تراخيص البرمجيات مفتوحة المصدر"
           }
         }
       }
