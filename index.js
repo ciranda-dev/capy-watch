@@ -203,6 +203,7 @@ class Watch extends ReadyResource {
     const joined = []
     try {
       for (const data of addedIn(result)) {
+        if (this.closing) break
         if (this.rooms.has(data.id)) continue
         await this._openRoom(data)
         this.state.rooms.push(data)
@@ -301,6 +302,7 @@ class Watch extends ReadyResource {
         key,
         name: person.nickname || person.name || known || contacts.askedAs(key),
         status: newest?.statusOf(key)?.text ?? null,
+        meeting: newest?.statusOf(key)?.meeting ?? null,
         room: directs.get(key) ?? null
       })
     }
@@ -363,6 +365,7 @@ class Watch extends ReadyResource {
   async _close() {
     clearInterval(this.rotating)
     if (this.linking) await this.linking.close()
+    await this.joining // a room a link again is opening is closed with the rest
     for (const room of this.rooms.values()) await room.close()
     const contacts = await this.contacts?.catch(noop)
     await contacts?.close()

@@ -15,7 +15,7 @@ enum Samples {
   static let contacts: [ContactRow] = [
     ContactRow(id: "a", name: "Ana", look: 1, status: "🍜 Lunch", room: "ana"),
     ContactRow(id: "b", name: "Bruno", look: 3, room: "bruno"),
-    ContactRow(id: "c", name: "Carla Mendes", look: 2, status: "In a meeting until 15:00"),
+    ContactRow(id: "c", name: "Carla Mendes", look: 2, status: "📅 In a meeting"),
     ContactRow(id: "d", name: "Davi", look: 4, room: "davi"),
     ContactRow(id: "e", name: "Eva", look: 0),
     ContactRow(id: "l", name: "Lu", look: 2, status: "🏖️ Away", room: "lu"),
