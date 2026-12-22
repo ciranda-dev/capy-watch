@@ -34,6 +34,7 @@ class Watch extends ReadyResource {
     this.rotating = null
     this.saving = Promise.resolve()
     this.placing = Promise.resolve()
+    this.joining = Promise.resolve()
     this.network = this._networkOf(relay, blindPeers)
     this.networks = new Map([[keyOf(relay, blindPeers), this.network]])
     this.placed = new Map()
@@ -156,7 +157,7 @@ class Watch extends ReadyResource {
     const writerFor = (room) => writerKey(this.store, device, room)
     const mailbox = new LinkChannel(this.swarm)
     let expired = false
-    // nobody waits on a link made again: a code that came late is dropped soon
+    // no person answers a link made again: a code that came late is dropped soon
     const timer = setTimeout(
       () => {
         expired = true
@@ -187,8 +188,15 @@ class Watch extends ReadyResource {
     }
   }
 
+  // one after another: two links again can add the same room
+  _joined(result) {
+    const done = this.joining.then(() => this._addJoined(result))
+    this.joining = done.catch(noop)
+    return done
+  }
+
   // a room is kept only once it opened: one that can't open would stop every start of the watch
-  async _joined(result) {
+  async _addJoined(result) {
     if (!result.statuses) return result
     const joined = []
     try {
@@ -200,8 +208,8 @@ class Watch extends ReadyResource {
       }
     } finally {
       if (joined.length > 0) await this._save()
+      await this._publish()
     }
-    await this._publish()
     return { ...result, joined }
   }
 
@@ -256,7 +264,10 @@ class Watch extends ReadyResource {
   async _openRoom(data) {
     const { device, lineage, identity } = this.state
     const room = new Room(this.store, data, { device, lineage, identity }, () => this._save())
-    await room.open()
+    await room.open().catch(async (err) => {
+      await room.close().catch(noop)
+      throw err
+    })
     this.rooms.set(room.id, room)
     this._join(room)
   }

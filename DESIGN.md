@@ -19,7 +19,8 @@ every room go through it until the app is given a map,
 each room named by its discovery key in hex. `others` are the organizations with no gateway of their own: their rooms
 stay on the build's, and a build from before them reads the map without them. An organization's `id` and `name` are
 what the room list, a room and its notifications show it by (`rooms` gives each room's `org`, `orgs` lists them, the
-notification's worklet reads the kept map); an iPhone that names none leaves its rooms unlabelled. A room an organization names then goes through that organization's gateway
+notification's worklet reads the kept map); an iPhone that names none leaves its rooms unlabelled. A room an organization in `orgs` names goes through that
+organization's gateway
 (and its blind peers, or the build's when it names none), each gateway on a session of its own (`lib/network.js`), and
 a room no organization names stays on the build's. The map is kept in `gateways.json`; when it changes, a room that
 moves is filed on its new gateway's session and the session it left is made again without it, as blind-peering can't
@@ -27,9 +28,9 @@ drop a core, and a gateway with no room left is closed. Each gateway takes the p
 
 **The iPhone.** The watch is the companion of Capy on the iPhone (`dev.ciranda.capy`) and runs without it
 (`WKRunsIndependentlyOfCompanionApp`): with no iPhone app it links with the code it shows, as before. Over
-WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret }`, a
+WatchConnectivity (`app/Watch/Phone.swift`) the iPhone can send a message or a user info `{ nameplate, secret, again }`, a
 code it chose and already typed into its own link, and the watch, not linked, starts its link with it
-(`startLink { nameplate, secret }`). With `again` the code is for a watch already linked (`linkAgain`): it runs the
+(`startLink { nameplate, secret }`). With `again: "1"` the code is for a watch already linked (`linkAgain`): it runs the
 same link with the device key and the account key it kept, the account's device (capy-worker's
 `watch-link-start { again: true }`) asks nobody, since the key proven in Noise is the one the watch's lineage attests,
 and adds it to the rooms it isn't in. The iPhone does that by itself at its start and each time its rooms grow, so a

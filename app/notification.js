@@ -1,8 +1,8 @@
 const path = require('path')
 const b4a = require('b4a')
-const crypto = require('hypercore-crypto')
 const state = require('../lib/state')
 const { open } = require('../lib/push')
+const { topicOf } = require('capy-worker/lib/push')
 const { gatewaysOf, orgOf } = require('../lib/gateways')
 
 const [storage] = Bare.argv
@@ -28,5 +28,5 @@ Bare.IPC.on('data', async (chunk) => {
 async function org(room) {
   const kept = await state.read(path.join(storage, 'gateways.json'))
   if (!kept) return { org: null }
-  return { org: orgOf(gatewaysOf(kept), b4a.toString(crypto.discoveryKey(room.key), 'hex')) }
+  return { org: orgOf(gatewaysOf(kept), topicOf(room.key)) }
 }

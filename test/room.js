@@ -81,6 +81,8 @@ test('should show a person’s status from their own signed profile, the newest,
   )
   room._take(w, profile('', 9, 0, ana, Date.now() - 1))
   t.is(room.statusOf(ana.hex), null, 'until its time')
+  room._take(w, profile('🎧 Focus', 10, 'soon'))
+  t.not(room.statusOf(ana.hex)?.clears, 'soon', 'an end that is no time is never passed on')
 })
 
 test('should keep a change to save until it is saved', async (t) => {

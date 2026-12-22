@@ -25,7 +25,7 @@ struct Person: Hashable {
   var meetingEnds: Date? = nil
 }
 
-struct OrgRow: Identifiable, Hashable {
+struct OrgRow: Identifiable, Hashable, Decodable {
   var id: String
   var name: String
 }

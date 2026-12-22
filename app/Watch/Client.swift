@@ -136,14 +136,15 @@ final class Client {
         log.error("watch.json and the worklet disagree on the link")
       }
       let before = model.phase
+      let code = again
+      again = nil // a code the first answer doesn't run is stale by the next
       if before.known(state?.linked, asked: shown) { answered = true }
       model.phase = before.after(state?.linked, asked: shown)
       guard before == shown, let state else { return }
       if state.linked {
         await reload()
-        if let code = again { linkAgain(code) }
+        if let code { linkAgain(code) }
       }
-      again = nil
       #if DEBUG
       // a simulator can't be tapped: `-autoLink 1` presses "Link to my account"
       if UserDefaults.standard.bool(forKey: "autoLink"), !state.linked {
@@ -216,7 +217,10 @@ final class Client {
 
   // nothing is shown: the rooms the account joined since the link come into the list
   private func linkAgain(_ code: LinkCode) {
-    guard model?.phase == .linked else { return }
+    guard model?.phase == .linked else {
+      log.notice("a code to link again while not linked: dropped")
+      return
+    }
     // a code that woke the app comes before the worklet's first answer: open() runs it then
     guard answered else {
       again = code
@@ -231,6 +235,7 @@ final class Client {
         if !link.joined.isEmpty { await busy { await self.reload() } }
       } catch {
         log.error("linkAgain: \(error.localizedDescription, privacy: .public)")
+        await busy { await self.reload() } // the rooms that opened before one failed are kept
       }
     }
   }
@@ -306,9 +311,9 @@ final class Client {
   // the rooms and whose each is, as the iPhone's map names them
   private func list() async -> Bool {
     guard let model, let rooms: [Room] = await call("rooms") else { return false }
-    guard let orgs: [Org] = await call("orgs") else { return false }
+    let orgs: [OrgRow] = await call("orgs") ?? [] // the rooms show without their organizations' names
     self.rooms = rooms
-    model.orgs = orgs.map { OrgRow(id: $0.id, name: $0.name) }
+    model.orgs = orgs
     showRooms()
     return true
   }
@@ -397,7 +402,7 @@ final class Client {
       let list = model.messages[room.id] ?? []
       let last = list.last { $0.body != .locked }
       return RoomRow(
-        id: room.id, name: room.name, look: Self.look(room.id), org: room.org.map { OrgRow(id: $0.id, name: $0.name) },
+        id: room.id, name: room.name, look: Self.look(room.id), org: room.org,
         preview: last.map { Self.preview($0.body) } ?? .none,
         previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last?.at, muted: room.muted)
     }
@@ -622,8 +627,7 @@ final class Client {
 
   private struct State: Decodable { let linked: Bool }
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
-  private struct Org: Decodable { let id, name: String }
-  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org? }
+  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: OrgRow? }
   private struct Joined: Decodable { let joined: [String]; let ended: String }
   private struct Sent: Decodable { let id: String; let held: Bool }
   private struct Held: Decodable { let held: Bool }
