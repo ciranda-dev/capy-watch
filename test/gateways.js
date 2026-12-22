@@ -71,6 +71,14 @@ test(
       t.is(newest.text, 'In ' + name, name + ' read')
     }
 
+    for (const name of ['Design', 'Sales']) {
+      const text = 'From the watch in ' + name
+      const { id } = await watch.send(ids[name], text)
+      const room = ana.account._room(ids[name])
+      await until(async () => (await room.getMessage(id))?.text === text, name + ': Ana reads it')
+      t.pass(name + ': sent from the watch through its organization’s gateway')
+    }
+
     await build.close()
     for (const name of ['Design', 'Sales']) {
       const room = watch.room(ids[name])
