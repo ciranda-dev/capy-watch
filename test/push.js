@@ -59,6 +59,21 @@ test('opens no text whose writer, signer, prekey or box is not the room’s', as
   t.is(await open(other, 'not base64 of a push'), null)
 })
 
+test('opens no text of someone the room banned, muted or let go, nor from a removed device’s writer', async (t) => {
+  const kept = rows.find((row) => row.blockKept).base64
+  const unopened = { roomId: 'room', room: 'Ana and Bo', author: null, text: null }
+  const banned = await stateOf()
+  const ana = b4a.toString(banned.rooms[0].members[0].identity, 'hex')
+  banned.rooms[0].refused = { people: [ana], lineages: [], writers: [] }
+  t.alike(await open(banned, kept), unopened)
+  const removed = await stateOf()
+  removed.rooms[0].refused = { people: [], lineages: [], writers: room.writers }
+  t.alike(await open(removed, kept), unopened)
+  const others = await stateOf()
+  others.rooms[0].refused = { people: ['00'.repeat(32)], lineages: [], writers: [] }
+  t.is((await open(others, kept)).author, 'Ana', 'someone else refused takes nothing from hers')
+})
+
 async function stateOf() {
   const state = {
     identity: buf(watchOwner),

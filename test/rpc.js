@@ -98,7 +98,9 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   t.alike(pushed.pop(), [net.relay, token, [topic]])
 
   const { result: rooms } = await watch.call('rooms')
-  t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1, org: null }])
+  t.alike(rooms, [
+    { id: roomId, name: 'Design', photo: null, standing: 'in', muted: false, members: 1, org: null }
+  ])
   t.alike((await watch.call('orgs')).result, [], 'no organization before the iPhone’s map')
   t.alike(
     (await watch.call('contacts')).result,

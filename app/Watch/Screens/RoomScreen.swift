@@ -12,6 +12,9 @@ struct RoomScreen: View {
   var onSendVoice: (VoiceRecorder) -> Void = { _ in }
   var updating = false
   var onOlder: () -> Void = {}
+  var onReact: (MessageRow, String, Bool) -> Void = { _, _, _ in }
+  var onEdit: (MessageRow, String) -> Void = { _, _ in }
+  var onVote: (MessageRow, Int) -> Void = { _, _ in }
   @Environment(\.theme) private var theme
   @Environment(\.scenePhase) private var scenePhase
   @Environment(MediaCenter.self) private var center
@@ -19,6 +22,7 @@ struct RoomScreen: View {
   @State private var recorder = VoiceRecorder()
   @State private var recording = false
   @State private var photo: PhotoOpen?
+  @State private var acting: MessageRow?
 
   struct PhotoOpen: Hashable, Identifiable {
     let key: MediaCenter.Key
@@ -89,13 +93,15 @@ struct RoomScreen: View {
                 if case .photos(let list) = m.media, list.indices.contains(i) {
                   photo = PhotoOpen(key: .init(room: room.id, message: m.id, part: list[i].index), row: list[i])
                 }
-              })
+              },
+              onVote: member ? { onVote(m, $0) } : nil)
               .privacySensitive()
+              .onLongPressGesture { if member, Self.actable(m) { acting = m } }
               .id(m.id)
               .padding(.leading, m.mine ? 18 : 0)
               .padding(.trailing, m.mine ? 0 : 18)
             if !m.reactions.isEmpty {
-              ReactionsRow(reactions: m.reactions, mine: m.mine)
+              ReactionsRow(reactions: m.reactions, mine: m.mine, onTap: member ? { onReact(m, $0.emoji, !$0.mine) } : nil)
             }
             }
           }
@@ -108,12 +114,19 @@ struct RoomScreen: View {
       .background(p.bg)
       // stays over the messages and the reply, so an answer never goes to the wrong organization
       .safeAreaInset(edge: .top, spacing: 0) {
-        if let org = room.org {
-          OrgTag(org: org)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.bottom, 4)
-            .background(p.bg)
+        let pin = messages.filter { $0.pinned != nil }.max { $0.pinned! < $1.pinned! }
+        if room.org != nil || pin != nil {
+          VStack(alignment: .leading, spacing: 4) {
+            if let org = room.org { OrgTag(org: org) }
+            if let pin {
+              Button { withAnimation { reader.scrollTo(pin.id, anchor: .center) } } label: { PinnedLine(message: pin) }
+                .buttonStyle(.plain)
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, 4)
+          .padding(.bottom, 4)
+          .background(p.bg)
         }
       }
       .defaultScrollAnchor(.bottom)
@@ -146,6 +159,12 @@ struct RoomScreen: View {
     .navigationTitle(Text(verbatim: room.name))
     .navigationBarTitleDisplayMode(.inline)
     .navigationDestination(item: $photo) { open in PhotoScreen(key: open.key, photo: open.row) }
+    .sheet(item: $acting) { m in
+      MessageActions(
+        message: m,
+        onReact: { emoji, on in acting = nil; onReact(m, emoji, on) },
+        onEdit: { text in acting = nil; onEdit(m, text) })
+    }
     .fullScreenCover(isPresented: $recording) {
       NavigationStack {
         VoiceRecordScreen(
@@ -161,9 +180,19 @@ struct RoomScreen: View {
     }
   }
 
+  private var member: Bool { room.standing == .member }
+
   @ViewBuilder private var composer: some View {
     let p = theme.palette
-    if draft.isEmpty {
+    if room.standing != .member {
+      HStack(spacing: 6) {
+        CapyIcon(room.standing == .muted ? .bellOff : .lock, size: 14)
+        Text(room.standing == .muted ? "You’re muted in this room" : "You’re no longer in this room")
+          .font(Type.small)
+      }
+      .foregroundStyle(p.text3)
+      .frame(maxWidth: .infinity, minHeight: 40)
+    } else if draft.isEmpty {
       HStack(spacing: 6) {
         TextFieldLink(prompt: Text("Message")) {
           HStack(spacing: 8) {
@@ -210,9 +239,94 @@ extension RoomScreen {
     return false
   }
 
+  static func actable(_ m: MessageRow) -> Bool {
+    switch m.body {
+    case .deleted, .locked: return false
+    default: return m.send == .sent && !m.id.hasPrefix("local-")
+    }
+  }
+
   // the same person whatever status each row carried when it was read
   static func same(_ a: Person?, _ b: Person) -> Bool {
     a?.tag == b.tag && a?.name == b.name && a?.look == b.look
+  }
+}
+
+struct PinnedLine: View {
+  let message: MessageRow
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    let p = theme.palette
+    HStack(spacing: 5) {
+      CapyIcon(.pin, size: 12).foregroundStyle(p.accent)
+      Text(verbatim: Self.words(message.body))
+        .font(Type.small)
+        .foregroundStyle(p.text2)
+        .lineLimit(1)
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 8)
+    .frame(minHeight: 26)
+    .background(p.surface, in: Capsule())
+    .overlay(Capsule().strokeBorder(p.border, lineWidth: 1))
+    .privacySensitive()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text("Pinned: \(Self.words(message.body))"))
+  }
+
+  static func words(_ body: CapyWatch.Body) -> String {
+    switch body {
+    case .text(let s): return s.replacingOccurrences(of: "\n", with: " ")
+    case .file(let name, _): return name
+    default: return String(localized: "Pinned message")
+    }
+  }
+}
+
+// a long press on a message: a reaction in one tap, and an edit of one's own
+struct MessageActions: View {
+  let message: MessageRow
+  let onReact: (String, Bool) -> Void
+  let onEdit: (String) -> Void
+  @Environment(\.theme) private var theme
+  @State private var text = ""
+
+  static let emoji = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+
+  var body: some View {
+    let p = theme.palette
+    ScrollView {
+      VStack(spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+          ForEach(Self.emoji, id: \.self) { emoji in
+            let mine = message.reactions.contains { $0.emoji == emoji && $0.mine }
+            Button { onReact(emoji, !mine) } label: {
+              Text(verbatim: emoji)
+                .font(.system(size: 24))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(mine ? p.accentSoft : p.surface2, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).strokeBorder(mine ? p.accentBorder : .clear, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(mine ? .isSelected : [])
+          }
+        }
+        if message.mayEdit, case .text(let said) = message.body {
+          VStack(alignment: .leading, spacing: 6) {
+            Text("Edit").font(Type.smallStrong).foregroundStyle(p.text2)
+            TextField("Message", text: $text)
+              .onAppear { text = said }
+            let changed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !changed.isEmpty, changed != said {
+              CapyButton("Save", kind: .primary, icon: .check) { onEdit(changed) }
+            }
+          }
+        }
+      }
+      .padding(.horizontal, 4)
+    }
+    .background(p.bg)
   }
 }
 

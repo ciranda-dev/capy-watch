@@ -103,7 +103,11 @@ test('should file a voice message sent with the blind peers again after a restar
   const sent = new Room(store, data, signer, () => state.write(file, data))
   await sent.open()
   const other = crypto.encryptionKeyPair()
-  sent.prekeys.set('other', { prekey: other.publicKey, at: Date.now(), identity: null })
+  sent.prekeys.set('other', {
+    prekey: other.publicKey,
+    at: Date.now(),
+    identity: crypto.randomBytes(32)
+  })
   sent.keepWith({ addCore: resolved, addCoreBackground() {} })
   const { duration, waveform } = JSON.parse(fixture('voice-watch.meta.json'))
   const id = await sent.sendVoice(fixture('voice-watch.webm'), { duration, waveform })

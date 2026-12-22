@@ -54,6 +54,19 @@ enum Samples {
     MessageRow(id: "7", author: me, mine: true, at: ago(5), body: .text("Works for me 👍"), send: .sending),
   ]
 
+  static let records: [MessageRow] = [
+    MessageRow(id: "r0", author: ana, mine: false, at: ago(3600), body: .text(""), line: .renamed("Ana", room: "Design team")),
+    MessageRow(
+      id: "r1", author: ana, mine: false, at: ago(3000), body: .text("The review moved to 15:00"), pinned: ago(2900),
+      reactions: [ReactionRow(emoji: "👍", count: 2, mine: true), ReactionRow(emoji: "🎉", count: 1, mine: false)]),
+    MessageRow(id: "r2", author: ana, mine: false, at: ago(2400), body: .text("See you at 3 at the café"), edited: true),
+    MessageRow(
+      id: "r3", author: ana, mine: false, at: ago(1800), body: .text("Lunch after?"),
+      poll: PollRow(question: "Lunch after?", options: ["Pizza", "Sushi", "Salad"], counts: [1, 2, 0], mine: [1], mayVote: true, closed: false)),
+    MessageRow(id: "r4", author: ana, mine: false, at: ago(1200), body: .file(name: "Agenda.pdf", size: "PDF · 48 KB")),
+    MessageRow(id: "r5", author: me, mine: true, at: ago(60), body: .text("On my way"), edited: true, mayEdit: true),
+  ]
+
   static let failed: [MessageRow] = messages.dropLast() + [
     MessageRow(id: "7", author: me, mine: true, at: ago(5), body: .text("Works for me 👍"), send: .failed)
   ]
@@ -130,6 +143,11 @@ struct GalleryView: View {
     case "contacts-offline": ContactsScreen(state: .people(Samples.contacts, requests: 0, reached: false))
     case "contacts-empty": ContactsScreen(state: .people([], requests: 0, reached: true))
     case "contacts-loading": ContactsScreen(state: .loading)
+    case "room-pin": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.records[1...2]))
+    case "room-poll": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.records[3...5]))
+    case "room-muted": RoomScreen(room: { var r = Samples.rooms[0]; r.standing = .muted; return r }(), messages: Array(Samples.records[3...4]))
+    case "room-removed": RoomScreen(room: { var r = Samples.rooms[0]; r.standing = .removed; return r }(), messages: Array(Samples.records[3...4]))
+    case "message-actions": MessageActions(message: Samples.records[5], onReact: { _, _ in }, onEdit: { _ in })
     case "settings": SettingsScreen(language: nil, version: "0.1.0 (1)", linked: true)
     case "language": LanguageScreen(language: .ptBR, onPick: { _ in })
     case "remove": RemoveWatchScreen(onRemove: {}, onCancel: {})

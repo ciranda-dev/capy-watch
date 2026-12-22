@@ -11,7 +11,25 @@ extension Client {
     let mine, locked: Bool
     let files: [Attachment]?
     let voice: Voice?
+    let edited, mayEdit: Bool?
+    let reactions: [Reaction]?
+    let pinned: Double?
+    let poll: Poll?
+    let line: Line?
   }
+
+  struct Reaction: Decodable { let emoji: String; let count: Int; let mine: Bool }
+  struct Line: Decodable { let kind: String; let name: String? }
+
+  struct Poll: Decodable {
+    let question: String
+    let options: [String]
+    let counts, mine: [Int]?
+    let mayVote, closed: Bool
+    let multiple: Bool?
+  }
+
+  static let standings: [String: Standing] = ["muted": .muted, "removed": .removed]
 
   struct Voice: Decodable {
     let duration: Int?
@@ -56,7 +74,21 @@ extension Client {
       name: m.name ?? String(localized: "Someone"), tag: "#" + m.tag, look: Self.look(m.author), status: m.status,
       statusEnds: m.clears.map { Date(timeIntervalSince1970: $0 / 1000) }, meetingEnds: m.meeting.map { Date(timeIntervalSince1970: $0 / 1000) })
     var row = MessageRow(id: m.id, author: author, mine: m.mine, at: Date(timeIntervalSince1970: m.at / 1000), body: .locked)
+    if let line = m.line {
+      switch line.kind {
+      case "renamed": row.line = .renamed(m.name, room: line.name ?? "")
+      case "pictured": row.line = .pictured(m.name)
+      case "unpictured": row.line = .unpictured(m.name)
+      default: row.line = .left(m.name)
+      }
+      row.body = .text("")
+      return row
+    }
+    row.pinned = m.pinned.map { Date(timeIntervalSince1970: $0 / 1000) }
+    row.reactions = (m.reactions ?? []).map { ReactionRow(emoji: $0.emoji, count: $0.count, mine: $0.mine) }
+    row.edited = m.edited ?? false
     if m.locked { return row }
+    row.mayEdit = m.mayEdit ?? false
     let files = m.files ?? []
     let photos = files.enumerated().filter { $0.element.type?.hasPrefix("image/") == true }
     if m.kind == "voice" {
@@ -73,11 +105,24 @@ extension Client {
             preview: file.preview.flatMap(WatchImage.dataURL), fetchable: file.fetchable)
         })
     } else if let file = files.first {
-      row.body = .file(name: file.name ?? "", size: file.size.map(When.size) ?? "")
+      let kind = Self.kind(of: file.name ?? "", type: file.type)
+      row.body = .file(name: file.name ?? "", size: [kind, file.size.map(When.size)].compactMap { $0 }.joined(separator: " · "))
+    } else if let poll = m.poll {
+      row.body = .text(poll.question)
+      row.poll = PollRow(
+        question: poll.question, options: poll.options, counts: poll.counts ?? poll.options.map { _ in 0 }, mine: poll.mine ?? [],
+        mayVote: poll.mayVote, closed: poll.closed, multiple: poll.multiple ?? false)
     } else {
       row.body = .text(m.text ?? "")
     }
     return row
+  }
+
+  // "PDF", "ZIP": the name's own ending, else what its type says after the slash
+  static func kind(of name: String, type: String?) -> String? {
+    let ending = (name as NSString).pathExtension
+    if !ending.isEmpty, ending.count <= 5 { return ending.uppercased() }
+    return type?.split(separator: "/").last.map { $0.uppercased() }
   }
 
   static func look(_ id: String) -> Int {

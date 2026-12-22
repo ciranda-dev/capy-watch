@@ -2,6 +2,7 @@ const b4a = require('b4a')
 const z32 = require('z32')
 const { STATUS } = require('capy-worker/lib/watchlink')
 const { topics } = require('../lib/push')
+const { PAGE } = require('../lib/room')
 
 function serve(stream, open, { push = null } = {}) {
   let watch = null
@@ -25,7 +26,7 @@ function serve(stream, open, { push = null } = {}) {
       if (heard.has(room)) continue
       heard.add(room)
       room.on('message', (m) => emit('message', { room: room.id, message: messageOf(m, room) }))
-      room.on('deleted', (id) => emit('deleted', { room: room.id, id }))
+      room.on('changed', () => emit('changed', { room: room.id }))
       room.on('error', (err) => emit('error', { message: err.message }))
     }
   }
@@ -51,23 +52,47 @@ function serve(stream, open, { push = null } = {}) {
     return watch.room(id)
   }
 
-  function messageOf(m, room) {
+  function messageOf(message, room) {
+    const m = room.view(message)
     const status = room.statusOf(m.author)
     return {
+      ...personOf(m.author, m.name),
       id: m.id,
       at: m.at,
-      author: m.author,
-      name: m.name,
       status: status?.text ?? null,
       clears: status?.clears ?? null,
       meeting: status?.meeting ?? null,
-      tag: z32.encode(b4a.from(m.author, 'hex')).slice(0, 4),
-      mine: m.author === b4a.toString(watch.state.identity, 'hex'),
       kind: m.kind,
       locked: m.locked,
       text: m.text,
       files: m.files && m.files.map(fileOf),
-      voice: m.kind === 'voice' ? room.voiceOf(m) : null
+      voice: m.kind === 'voice' ? room.voiceOf(m) : null,
+      edited: m.edited,
+      mayEdit: m.mayEdit && room.standing === 'in',
+      reactions: m.reactions,
+      pinned: m.pinned,
+      poll: m.poll
+    }
+  }
+
+  function personOf(author, name) {
+    return {
+      author,
+      name,
+      tag: z32.encode(b4a.from(author, 'hex')).slice(0, 4),
+      mine: author === b4a.toString(watch.state.identity, 'hex')
+    }
+  }
+
+  // a rename, a new picture or someone leaving, as a line between the messages of their time
+  function lineOf(line, room) {
+    return {
+      ...personOf(line.by, room.names.get(line.by) ?? null),
+      id: 'line-' + line.at + '-' + line.kind,
+      at: line.at,
+      kind: 'line',
+      locked: false,
+      line: { kind: line.kind, name: line.name ?? null }
     }
   }
 
@@ -126,7 +151,9 @@ function serve(stream, open, { push = null } = {}) {
     rooms() {
       return [...watch.rooms.values()].map((room) => ({
         id: room.id,
-        name: room.name,
+        name: room.shownName,
+        photo: room.photo && b4a.toString(room.photo, 'base64'),
+        standing: room.standing,
         muted: room.muted,
         members: room.data.members.length,
         org: watch.orgOf(room.id)
@@ -144,7 +171,9 @@ function serve(stream, open, { push = null } = {}) {
     async page({ room: id, limit }) {
       const room = roomOf(id)
       const page = await room.page({ limit })
-      return page.map((m) => messageOf(m, room))
+      const since = page.length === (limit ?? PAGE) ? page[page.length - 1].at : 0
+      const lines = room.lines(since).map((line) => lineOf(line, room))
+      return [...page.map((m) => messageOf(m, room)), ...lines]
     },
 
     async file({ room, message, index = 0 }) {
@@ -163,6 +192,18 @@ function serve(stream, open, { push = null } = {}) {
 
     sendVoice({ room, webm, duration, waveform }) {
       return watch.sendVoice(room, b4a.from(webm, 'base64'), { duration, waveform })
+    },
+
+    react({ room, message, emoji, on }) {
+      return watch.write(room, (r) => r.react(message, emoji, on))
+    },
+
+    edit({ room, message, text }) {
+      return watch.write(room, (r) => r.edit(message, text))
+    },
+
+    vote({ room, message, choices }) {
+      return watch.write(room, (r) => r.vote(message, choices))
     },
 
     async held({ room }) {

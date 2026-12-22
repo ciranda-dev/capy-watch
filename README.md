@@ -9,7 +9,7 @@
 
 ## Why Capy on a watch
 
-- **A device of your own account.** The watch links to your Capy account with a short code you type on the device that keeps your 24 words, and reads your rooms and their messages, photos and voice messages, and your contacts.
+- **A device of your own account.** The watch links to your Capy account with a short code you type on the device that keeps your 24 words, and reads your rooms as your other devices show them: messages, edits, reactions, pins, polls, photos, files and voice messages, the room's name and picture, and who was banned, muted or removed, and your contacts. You react, vote and edit your own messages from it too.
 - **No iPhone needed.** It reaches the peer-to-peer network by itself, through a relay over HTTP that never holds its keys: Noise runs end to end and the relay forwards ciphertext. With Capy on your iPhone, it links without a code to type and reaches each organization's rooms through that organization's gateway.
 - **Straight to your rooms.** Once linked, it opens on your rooms, each with its organization's name, and rooms you join later on another device come to the watch too.
 - **Who is free.** Under each sender's name, their status, or "In a meeting" during a call.
@@ -71,7 +71,7 @@ BARE_KIT_LOCAL=1 xcodebuild -project app/CapyWatch.xcodeproj -scheme CapyWatch -
 
 To run it in the simulator against people on this Mac, start `node tools/member.js`, then
 `./build.sh run` with `RUN_ARGS='-blindPeers <the key it printed> -autoLink 1 -openRoom 1'` and type the code the watch
-shows into `member.js`: the watch opens the room with Ana's message, photo and voice message. To run it on a watch, add your own `DEVELOPMENT_TEAM` to the settings in `app/project.yml`.
+shows into `member.js`: the watch opens the room with Ana's message, photo and voice message, then her pin, edit, reaction, poll, file and the room's new name and picture. To run it on a watch, add your own `DEVELOPMENT_TEAM` to the settings in `app/project.yml`.
 
 ## Test
 

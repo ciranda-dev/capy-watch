@@ -37,6 +37,9 @@ final class AppModel {
   var openedRoom: (_ roomId: String) -> Void = { _ in }
   var loadContacts: () -> Void = {}
   var loadOlder: (_ roomId: String) -> Void = { _ in }
+  var react: (_ roomId: String, _ message: MessageRow, _ emoji: String, _ on: Bool) -> Void = { _, _, _, _ in }
+  var edit: (_ roomId: String, _ message: MessageRow, _ text: String) -> Void = { _, _, _ in }
+  var vote: (_ roomId: String, _ message: MessageRow, _ option: Int) -> Void = { _, _, _ in }
   var startRecording: (_ recorder: VoiceRecorder) -> Void = { _ in }
   var sendRecording: (_ roomId: String, _ recorder: VoiceRecorder) -> Void = { _, _ in }
   var openRoom: String? = nil
@@ -131,7 +134,9 @@ struct RootView: View {
                   onSend: { model.send(id, $0) }, onRetry: { model.retry(id, $0.id) },
                   onFocused: { if model.replyFocus?.roomId == id { model.replyFocus = nil } },
                   onRecord: { model.startRecording($0) }, onSendVoice: { model.sendRecording(id, $0) },
-                  updating: model.updating, onOlder: { model.loadOlder(id) })
+                  updating: model.updating, onOlder: { model.loadOlder(id) },
+                  onReact: { model.react(id, $0, $1, $2) }, onEdit: { model.edit(id, $0, $1) },
+                  onVote: { model.vote(id, $0, $1) })
                   .onDisappear { model.openedRoom(id) }
               }
             case .contacts:

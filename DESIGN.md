@@ -219,27 +219,48 @@ It checks, for every block it shows: Hypercore's signature and Merkle proof (eve
 the block is in a writer of the room it knows (the link's, or one a signed `add-writer` named) and for which identity;
 that the record is a message by capy-worker's own `record.message`; that the identity signed it
 (`identity.signable.sealed`, keet-identity-key's chain down to the person's words); that its box opens with a copy
-sealed to this watch; that a prekey it wraps to is signed by its writer's identity; that a delete is signed by the
-message's author (a delete read before its message counts only once the message shows the same author).
+sealed to this watch; that a prekey it wraps to is signed by its writer's identity.
 
-What only apply decides, which it doesn't see:
+**What apply decides, read from the writers** (`lib/records.js`). Besides its messages, the watch reads every block
+of each writer once (`room._scan`, 32 blocks a request, after a page's newest) for the records apply takes, each held
+to capy-worker's own shape check (`checks.record`, `trust.isBanRecord`, `actions.isReactionRecord`, `votes.shape`) and
+signature (`identity.signable`), from the writer apply would take it from (an owner's from the room's first writer, a
+claim from its own, a vote or a close from a writer of its voter). What it found is kept in a core of its own
+(`records/<room>`, sealed with the room's key) and the place it read each writer to in `watch.json`, so a start reads
+only what came since. Then apply's rules, in `roles.js`, `room-people.js`, `room-info.js`, `room-messages.js`,
+`room-edits.js` and `votes.js`, over the records in the order of the times they were signed at:
 
-- **Removals, bans and departures**: a writer removed from the room keeps a core; if it writes on, the watch shows
-  it, signed by its person, where the room shows nothing.
-- **Mutes and purges**: messages of someone muted (or purged) show on the watch.
-- **Roles**: a delete by the owner, an admin or a moderator; only an author's own delete hides a message. Role
-  changes, reports.
-- **Revoked lineages**: a device the person's account removed still signs validly; the room refuses it, the watch
-  doesn't (`@capy/revoke-device` isn't read).
-- **The room's order and first-id-wins**: it orders by the time each author put in the id, and takes the first copy
-  of an id it reads, newest first.
-- **Edits, reactions, pins, renames, the room's picture, calls, polls, files other than photos**: not read yet.
-- **The account's mutes, its own removal**: not read yet (below). A room made after the link comes when the iPhone
-  links the watch again (above), not by itself.
+- **Revocations** (`@capy/revoke-device`): a lineage the account revoked signs nothing from the revocation's time on
+  (`lineage.js`'s `signerIn`): its messages and records are dropped, what it signed before stays. A revocation of this
+  watch's own lineage is its removal from the account: its rooms say so and it writes nothing more. A removed device's
+  writers (`@capy/remove-device` over the room's `@capy/claim-writer`s) are no writers from then on.
+- **Bans, mutes, purges and departures**: by the owner, or an admin over anyone who doesn't run the room
+  (`maysBan`); a banned or muted person's messages from then on are dropped, a purge drops theirs up to its time, a
+  departure theirs after it until a new `add-writer` lets them in again. Reactions and edits from someone muted or
+  banned then aren't taken. Nothing is wrapped to the banned, the gone or a removed device (`keybox.js`'s targets).
+- **Roles** (`@capy/set-role`, `grants`): a delete by the owner, an admin or a moderator hides a message as its
+  author's own does; a rename or a new picture counts only from the owner or an admin, each a line in the room.
+- **Edits**: only its author's, newest by `n`, then time, then the box's hash; opened as a message is, from the copy
+  of its secret in the editor's keys core, and shown as edited. **Reactions**: the newest of each person and emoji, 20
+  a writer a message. **Pins**: the newest of each message. **Polls**: the votes of the people in the room when it
+  came, one counted version each, and its first close by its author or who runs the room that lists only counted votes
+  (`votes.ballotView`).
+- **Its own standing**: banned, gone or removed from the account, a room says the person was removed and the watch
+  sends, reacts, edits and votes no more; muted, that they're muted. The watch writes reactions, edits of its own text
+  messages and votes as the person, as the desktop does (`room-meetings.js`'s `_sign`).
+- **Notifications**: the room's refusals as last read (who is banned, muted or gone, the revoked lineages, the removed
+  writers) are kept in `watch.json`, and a push from any of them shows only its room.
 
-In a room the person owns, moderation is theirs; the gaps matter in rooms others run. Ways to close them, none built:
-read the signed records that carry them (bans, mutes, roles, revocations) from the writers and apply those few rules
-as capy-worker does, or read the indexed view for the part that is indexed and the writers for the tip after it.
+What it still can't do as apply does:
+
+- **The room's order**: the time a record says it was signed at stands in for apply's order, so a record signed
+  with an earlier time than it was written at (by a device revoked since, someone banned or muted since, or a demoted
+  admin) counts as of that time. The first copy of an id it reads, newest first, wins.
+- **What it reads first**: a room's first page waits for every writer to be read whole, once; a writer no peer has
+  is read on the next page.
+- **Calls, reports, a removed device without a claim, the account's own mutes of rooms, a secure room's settings**:
+  not read (the watch reads no secure room).
+- **A room made after the link** comes when the iPhone links the watch again (above), not by itself.
 
 ## What the relay and the blind peers learn
 

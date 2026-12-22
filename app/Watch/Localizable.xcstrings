@@ -795,6 +795,28 @@
         }
       }
     },
+    "%lld votes": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld votos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld votos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld أصوات"
+          }
+        }
+      }
+    },
     "A code is good for 10 minutes. Nothing was linked.": {
       "localizations": {
         "pt-BR": {
@@ -1661,6 +1683,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "جارٍ التنزيل · %lld%%"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل"
+          }
+        }
+      }
+    },
+    "Edited": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معدّلة"
           }
         }
       }
@@ -2611,6 +2677,50 @@
         }
       }
     },
+    "Pinned message": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagem fixada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensaje fijado"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رسالة مثبتة"
+          }
+        }
+      }
+    },
+    "Pinned: %@": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixada: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijado: %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبتة: %@"
+          }
+        }
+      }
+    },
     "Play recording": {
       "localizations": {
         "pt-BR": {
@@ -2651,6 +2761,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "تشغيل الرسالة الصوتية"
+          }
+        }
+      }
+    },
+    "Poll closed": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enquete encerrada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encuesta cerrada"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُغلق الاستطلاع"
           }
         }
       }
@@ -2915,6 +3047,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "الغرف"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ"
           }
         }
       }
@@ -4235,6 +4389,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "ساعتك متصلة، لكن بوابة الفريق لم تستجب. حاول مرة أخرى بعد قليل."
+          }
+        }
+      }
+    },
+    "You’re muted in this room": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi silenciado nesta sala"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te silenciaron en esta sala"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم كتمك في هذه الغرفة"
+          }
+        }
+      }
+    },
+    "You’re no longer in this room": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você não está mais nesta sala"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no estás en esta sala"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تعد في هذه الغرفة"
           }
         }
       }

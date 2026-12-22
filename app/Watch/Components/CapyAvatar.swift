@@ -21,8 +21,8 @@ struct CapyAvatar: View {
     ZStack(alignment: .bottomTrailing) {
       ZStack {
         Circle().fill(fill)
-        if let photo, let image = UIImage(data: photo) {
-          Image(uiImage: image)
+        if let photo, let image = Previews.image(photo) {
+          Image(decorative: image, scale: 1)
             .resizable()
             .scaledToFill()
             .frame(width: size, height: size)

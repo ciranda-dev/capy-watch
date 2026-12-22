@@ -341,6 +341,13 @@ class Watch extends ReadyResource {
     return { id, held: await room.held({ wait: HOLD_WAIT }) }
   }
 
+  // a reaction, an edit or a vote: sent, as a message is, once a blind peer holds it
+  async write(roomId, change) {
+    const room = await this._ready(roomId)
+    await change(room)
+    return { held: await room.held({ wait: HOLD_WAIT }) }
+  }
+
   // reads the others' prekeys when none is known: a cold start from a notification's reply reads no page
   async _ready(roomId) {
     const room = this.room(roomId)

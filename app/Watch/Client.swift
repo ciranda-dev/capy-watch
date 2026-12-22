@@ -16,6 +16,7 @@ final class Client {
   private weak var model: AppModel?
   private var rooms: [Room] = []
   private var limits: [String: Int] = [:]
+  private var changing: Set<String> = []
   private var code: LinkCode?
   private var expires = Date()
   private var label = ""
@@ -105,6 +106,9 @@ final class Client {
     model.removeWatch = { [weak self] in self?.erase() }
     model.reconnect = { [weak self] in Task { await self?.reconnect() } }
     model.loadOlder = { [weak self] room in self?.older(room) }
+    model.react = { [weak self] room, row, emoji, on in self?.react(room, row, emoji, on) }
+    model.edit = { [weak self] room, row, text in self?.edit(room, row, text) }
+    model.vote = { [weak self] room, row, option in self?.vote(room, row, option) }
     model.startRecording = { recorder in recorder.start() }
     model.sendRecording = { [weak self] room, recorder in self?.sendVoice(room, recorder) }
     model.tryAgain = { [weak self] in self?.open() }
@@ -360,9 +364,15 @@ final class Client {
   private func load(_ room: String) async -> Bool {
     let limit = limits[room, default: Self.page]
     guard let page: [Decoded<Message>] = await call("page", ["room": room, "limit": limit]) else { return false }
+    // what apply refused since, or someone deleted, leaves the room: only what isn't sent yet stays besides the page
+    let before = model?.messages[room] ?? []
+    model?.messages[room] = before.filter { $0.send == .sending || $0.send == .failed }
     for message in page {
       switch message.result {
-      case .success(let message): put(room, row(message))
+      case .success(let message):
+        var row = row(message)
+        if before.contains(where: { $0.id == row.id && $0.send == .waiting }) { row.send = .waiting }
+        put(room, row)
       case .failure(let error): log.error("a message of a page didn't decode: \(String(describing: error), privacy: .public)")
       }
     }
@@ -424,11 +434,13 @@ final class Client {
     guard let model else { return }
     let rows = rooms.map { room in
       let list = model.messages[room.id] ?? []
-      let last = list.last { $0.body != .locked }
+      let last = list.last { $0.body != .locked && $0.line == nil }
       return RoomRow(
         id: room.id, name: room.name, look: Self.look(room.id), org: room.org,
+        photo: room.photo.flatMap { Data(base64Encoded: $0) },
         preview: last.map { Self.preview($0.body) } ?? .none,
-        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last?.at, muted: room.muted)
+        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: last?.at, muted: room.muted,
+        standing: Self.standings[room.standing ?? ""] ?? .member)
     }
     model.rooms = rows.isEmpty ? .empty : .rooms(rows.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) })
   }
@@ -447,14 +459,15 @@ final class Client {
       } catch {
         log.error("a message event didn't decode: \(String(describing: error), privacy: .public)")
       }
-    case "deleted":
-      guard let deleted = value as? [String: String], let room = deleted["room"], let id = deleted["id"],
-        var row = model?.messages[room]?.first(where: { $0.id == id })
-      else { return }
-      row.body = .deleted
-      row.media = nil
-      put(room, row)
-      showRooms()
+    case "changed":
+      // a burst of reactions or votes is read back once
+      guard let room = (value as? [String: String])?["room"], changing.insert(room).inserted else { return }
+      Task {
+        try? await Task.sleep(for: .milliseconds(300))
+        changing.remove(room)
+        _ = await list()
+        _ = await load(room)
+      }
     default:
       let message = (value as? [String: Any])?["message"] as? String ?? name
       log.error("worklet: \(message, privacy: .public)")
@@ -514,6 +527,55 @@ final class Client {
         }
       }
       WKInterfaceDevice.current().play(!sent ? .failure : held ? .success : .retry)
+    }
+  }
+
+  // shown at once, then the page as the worklet reads it back, or as it was when the worklet refused it
+  private func change(_ room: String, _ row: MessageRow, _ method: String, _ params: [String: Any], _ shown: (inout MessageRow) -> Void) {
+    var now = row
+    shown(&now)
+    put(room, now)
+    Task {
+      do {
+        let result: Held = try await busy { try await self.worklet().call(method, params.merging(["room": room, "message": row.id]) { a, _ in a }) }
+        if result.held { allHeld(room) }
+      } catch {
+        log.error("\(method, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        WKInterfaceDevice.current().play(.failure)
+      }
+      _ = await load(room)
+    }
+  }
+
+  private func react(_ room: String, _ row: MessageRow, _ emoji: String, _ on: Bool) {
+    change(room, row, "react", ["emoji": emoji, "on": on]) { row in
+      if let i = row.reactions.firstIndex(where: { $0.emoji == emoji }) {
+        row.reactions[i].count += on ? 1 : -1
+        row.reactions[i].mine = on
+        if row.reactions[i].count <= 0 { row.reactions.remove(at: i) }
+      } else if on {
+        row.reactions.append(ReactionRow(emoji: emoji, count: 1, mine: true))
+      }
+    }
+  }
+
+  private func edit(_ room: String, _ row: MessageRow, _ text: String) {
+    change(room, row, "edit", ["text": text]) { row in
+      row.body = .text(text)
+      row.edited = true
+    }
+  }
+
+  // one answer, or with many allowed, the person's others and this one in or out
+  private func vote(_ room: String, _ row: MessageRow, _ option: Int) {
+    guard let poll = row.poll else { return }
+    let chosen = poll.multiple ? (poll.mine.contains(option) ? poll.mine.filter { $0 != option } : (poll.mine + [option]).sorted()) : [option]
+    change(room, row, "vote", ["choices": chosen]) { row in
+      guard var poll = row.poll else { return }
+      for i in poll.mine where poll.counts.indices.contains(i) { poll.counts[i] -= 1 }
+      for i in chosen where poll.counts.indices.contains(i) { poll.counts[i] += 1 }
+      poll.mine = chosen
+      row.poll = poll
     }
   }
 
@@ -652,7 +714,7 @@ final class Client {
 
   private struct State: Decodable { let linked: Bool }
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
-  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: OrgRow? }
+  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: OrgRow?; let photo, standing: String? }
   private struct Contact: Decodable { let key, name: String; let status, room: String?; let meeting: Double? }
   private struct Contacts: Decodable { let people: [Contact]; let requests: Int; let reached: Bool }
   private struct Joined: Decodable { let joined: [String]; let ended: String }

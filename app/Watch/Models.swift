@@ -57,6 +57,13 @@ struct RoomRow: Identifiable, Hashable {
   var pinned = false
   var muted = false
   var hasOlder = false
+  var standing: Standing = .member
+}
+
+enum Standing: Hashable {
+  case member
+  case muted
+  case removed
 }
 
 enum Body: Hashable {
@@ -86,10 +93,23 @@ struct MessageRow: Identifiable, Hashable {
   var body: Body
   var seen = false
   var send: SendState = .sent
-  var pinned = false
+  var pinned: Date? = nil
+  var edited = false
+  var mayEdit = false
   var media: MediaRow? = nil
   var line: LineRow? = nil
   var reactions: [ReactionRow] = []
+  var poll: PollRow? = nil
+}
+
+struct PollRow: Hashable {
+  var question: String
+  var options: [String]
+  var counts: [Int]
+  var mine: [Int]
+  var mayVote: Bool
+  var closed: Bool
+  var multiple = false
 }
 
 enum LineRow: Hashable {
