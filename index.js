@@ -9,12 +9,12 @@ const { STATUS, LINK_FOR, codeOf } = require('capy-worker/lib/watchlink')
 const { LinkChannel } = require('capy-worker/lib/watchchannel')
 const { link, newCode } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
-const { Network, gatewaysOf } = require('./lib/network')
+const { Network } = require('./lib/network')
+const { gatewaysOf, orgOf, NONE } = require('./lib/gateways')
 const state = require('./lib/state')
 
 const ROTATE_CHECK = 60 * 60 * 1000
 const HOLD_WAIT = 20 * 1000
-const NO_GATEWAYS = { orgs: [] }
 
 class Watch extends ReadyResource {
   constructor(storage, { relay, fetch, blindPeers = [], members = true }) {
@@ -28,7 +28,7 @@ class Watch extends ReadyResource {
     this.fetch = fetch
     this.blindPeers = blindPeers
     this.state = null
-    this.gateways = NO_GATEWAYS
+    this.gateways = NONE
     this.rooms = new Map()
     this.linking = null
     this.rotating = null
@@ -75,6 +75,17 @@ class Watch extends ReadyResource {
     const network = this._gatewayOf(room)
     this.placed.set(room.id, network)
     network.join(room)
+  }
+
+  orgOf(roomId) {
+    return orgOf(this.gateways, b4a.toString(this.room(roomId).discoveryKey, 'hex'))
+  }
+
+  orgs() {
+    const { orgs, others } = this.gateways
+    return [...orgs, ...others]
+      .filter((org) => org.id !== null)
+      .map(({ id, name }) => ({ id, name }))
   }
 
   relayOf(roomId) {

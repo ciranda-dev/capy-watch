@@ -47,3 +47,38 @@ struct CapyAvatar: View {
     .accessibilityHidden(true)
   }
 }
+
+struct OrgMark: View {
+  let org: OrgRow
+  var size: CGFloat = 18
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    let p = theme.palette
+    Text(CapyAvatar.initial(org.name))
+      .font(CapyFont.sans(size * 0.55, .extrabold))
+      .foregroundStyle(p.onAccent)
+      .frame(width: size, height: size)
+      .background(p.accent, in: RoundedRectangle(cornerRadius: size * 0.3))
+      .accessibilityHidden(true)
+  }
+}
+
+struct OrgTag: View {
+  let org: OrgRow
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    let p = theme.palette
+    HStack(spacing: 5) {
+      OrgMark(org: org, size: 16)
+      Text(verbatim: org.name).font(Type.pill).foregroundStyle(p.text2).lineLimit(1)
+    }
+    .padding(.leading, 2)
+    .padding(.trailing, 8)
+    .padding(.vertical, 2)
+    .background(p.accentSoft, in: Capsule())
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text("Room of \(org.name)"))
+  }
+}

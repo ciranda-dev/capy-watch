@@ -107,8 +107,13 @@ function serve(stream, open, { push = null } = {}) {
         id: room.id,
         name: room.name,
         muted: room.muted,
-        members: room.data.members.length
+        members: room.data.members.length,
+        org: watch.orgOf(room.id)
       }))
+    },
+
+    orgs() {
+      return watch.orgs()
     },
 
     async page({ room: id, limit }) {

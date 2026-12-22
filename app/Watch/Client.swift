@@ -275,13 +275,21 @@ final class Client {
     }
   }
 
+  // the rooms and whose each is, as the iPhone's map names them
+  private func list() async -> Bool {
+    guard let model, let rooms: [Room] = await call("rooms") else { return false }
+    guard let orgs: [Org] = await call("orgs") else { return false }
+    self.rooms = rooms
+    model.orgs = orgs.map { OrgRow(id: $0.id, name: $0.name) }
+    showRooms()
+    return true
+  }
+
   private func reload() async {
-    guard let model, let rooms: [Room] = await call("rooms") else {
+    guard let model, await list() else {
       model?.connection = .gatewayUnreachable
       return
     }
-    self.rooms = rooms
-    showRooms()
     var reached = rooms.isEmpty
     for room in rooms {
       if await load(room.id) { reached = true }
@@ -361,7 +369,8 @@ final class Client {
       let list = model.messages[room.id] ?? []
       let last = list.last { $0.body != .locked }
       return RoomRow(
-        id: room.id, name: room.name, look: Self.look(room.id), preview: last.map { Self.preview($0.body) } ?? .none,
+        id: room.id, name: room.name, look: Self.look(room.id), org: room.org.map { OrgRow(id: $0.id, name: $0.name) },
+        preview: last.map { Self.preview($0.body) } ?? .none,
         previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last?.at, muted: room.muted)
     }
     model.rooms = rows.isEmpty ? .empty : .rooms(rows.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) })
@@ -466,10 +475,14 @@ final class Client {
       return
     }
     Task {
-      do {
-        try await busy { try await self.worklet().call("setGateways", map) }
-      } catch {
-        log.error("setGateways: \(error.localizedDescription, privacy: .public)")
+      await busy {
+        do {
+          try await self.worklet().call("setGateways", map)
+        } catch {
+          self.log.error("setGateways: \(error.localizedDescription, privacy: .public)")
+        }
+        // the map is kept before its rooms are moved: the names are read even when moving one failed
+        if self.answered, self.model?.phase == .linked { _ = await self.list() }
       }
     }
   }
@@ -478,6 +491,7 @@ final class Client {
     rooms = []
     limits = [:]
     model?.messages = [:]
+    model?.orgs = []
     model?.rooms = .loading
     Task {
       do {
@@ -580,7 +594,8 @@ final class Client {
 
   private struct State: Decodable { let linked: Bool }
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
-  private struct Room: Decodable { let id, name: String; let muted: Bool }
+  private struct Org: Decodable { let id, name: String }
+  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org? }
   private struct Sent: Decodable { let id: String; let held: Bool }
   private struct Held: Decodable { let held: Bool }
   private struct File: Decodable { let data: String }

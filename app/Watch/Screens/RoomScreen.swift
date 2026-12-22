@@ -94,6 +94,16 @@ struct RoomScreen: View {
         .padding(.horizontal, 2)
       }
       .background(p.bg)
+      // stays over the messages and the reply, so an answer never goes to the wrong organization
+      .safeAreaInset(edge: .top, spacing: 0) {
+        if let org = room.org {
+          OrgTag(org: org)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 4)
+            .background(p.bg)
+        }
+      }
       .defaultScrollAnchor(.bottom)
       // stays at its newest while rows come in as it opens: for its first seconds only, never once someone reads
       .onChange(of: messages.last?.id) { _, _ in

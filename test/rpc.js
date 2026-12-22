@@ -98,7 +98,8 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   t.alike(pushed.pop(), [net.relay, token, [topic]])
 
   const { result: rooms } = await watch.call('rooms')
-  t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1 }])
+  t.alike(rooms, [{ id: roomId, name: 'Design', muted: false, members: 1, org: null }])
+  t.alike((await watch.call('orgs')).result, [], 'no organization before the iPhone’s map')
   const anaRoom = ana.account._room(roomId)
   const writer = watch.server.watch.room(roomId).writer.key
   await until(() => anaRoom.base.view.get('@capy/prekeys', { writer }), 'Ana takes its prekey')
@@ -141,9 +142,15 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const own = await startRelay(net)
   t.teardown(() => own.close())
   const discoveryKey = b4a.toString(watch.server.watch.room(roomId).discoveryKey, 'hex')
-  const gateways = { orgs: [{ gateway: own.relay, blindPeers: [], rooms: [discoveryKey] }] }
+  const acme = { id: 'acme', name: 'Acme' }
+  const gateways = {
+    orgs: [{ ...acme, gateway: own.relay, blindPeers: [], rooms: [discoveryKey] }],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [] }]
+  }
   pushed.length = 0
   t.alike((await watch.call('setGateways', gateways)).result, {})
+  t.alike((await watch.call('rooms')).result[0].org, acme, 'the room named as its organization’s')
+  t.alike((await watch.call('orgs')).result, [acme, { id: 'beta', name: 'Beta Studio' }])
   await until(() => pushed.length === 2, 'each gateway told')
   t.alike(
     pushed.splice(0).sort(),

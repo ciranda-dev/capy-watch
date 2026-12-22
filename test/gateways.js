@@ -2,7 +2,7 @@ const test = require('brittle')
 const path = require('path')
 const b4a = require('b4a')
 const Watch = require('..')
-const { gatewaysOf } = require('../lib/network')
+const { gatewaysOf, orgOf } = require('../lib/gateways')
 const { startNet, startRelay, device, synced, until } = require('./helpers/net')
 
 const fetch = globalThis.fetch || require('bare-fetch')
@@ -103,9 +103,25 @@ test('a map the phone sends is checked whole before it is used', (t) => {
     gatewaysOf({
       orgs: [{ gateway: 'https://watch.acme.example/v1/relay', rooms: [room.toUpperCase()] }]
     }),
-    { orgs: [{ gateway: 'https://watch.acme.example/v1/relay', blindPeers: [], rooms: [room] }] }
+    {
+      orgs: [
+        {
+          id: null,
+          name: null,
+          gateway: 'https://watch.acme.example/v1/relay',
+          blindPeers: [],
+          rooms: [room]
+        }
+      ],
+      others: []
+    },
+    'as an iPhone that names no organization sends it'
   )
-  t.alike(gatewaysOf({ orgs: [] }), { orgs: [] }, 'none: every room through the build’s')
+  t.alike(
+    gatewaysOf({ orgs: [] }),
+    { orgs: [], others: [] },
+    'none: every room through the build’s'
+  )
   for (const [bad, why] of [
     [null, /orgs/],
     [{ orgs: [{ gateway: 'http://watch.acme.example/', rooms: [] }] }, /https/],
@@ -113,6 +129,27 @@ test('a map the phone sends is checked whole before it is used', (t) => {
     [{ orgs: [{ gateway: 'watch.acme.example', rooms: [] }] }, /https/],
     [{ orgs: [{ gateway: 'https://watch.acme.example/', rooms: ['nope'] }] }, /discovery key/],
     [{ orgs: [{ gateway: 'https://watch.acme.example/' }] }, /its rooms/],
+    [{ orgs: [], others: [{ id: 'acme', name: 'Acme' }] }, /its rooms/],
+    [{ orgs: [], others: {} }, /others/],
+    [{ orgs: [], others: [{ id: 7, name: 'Acme', rooms: [] }] }, /short texts/],
+    [{ orgs: [], others: [{ id: '', name: 'Acme', rooms: [] }] }, /short texts/],
+    [{ orgs: [], others: [{ id: 'acme', rooms: [] }] }, /named once/],
+    [
+      {
+        orgs: [{ id: 'acme', name: 'Acme', gateway: 'https://watch.acme.example/', rooms: [] }],
+        others: [{ id: 'acme', name: 'Acme again', rooms: [] }]
+      },
+      /named once/
+    ],
+    [{ orgs: [], others: Array.from({ length: 65 }, () => ({ rooms: [] })) }, /at most/],
+    [
+      {
+        orgs: [{ gateway: 'https://watch.acme.example/', rooms: Array(4096).fill(room) }],
+        others: [{ rooms: [room] }]
+      },
+      /More rooms/
+    ],
+    [{ orgs: [], others: [{ id: 'acme', name: 'A'.repeat(257), rooms: [] }] }, /short texts/],
     [{ orgs: [{ gateway: 'https://watch.acme.example/', blindPeers: ['x'], rooms: [] }] }, /key/]
   ]) {
     t.exception(() => gatewaysOf(bad), why)
@@ -122,4 +159,27 @@ test('a map the phone sends is checked whole before it is used', (t) => {
     'http://127.0.0.1:49443/',
     'plain http only to this device, as a Debug build'
   )
+})
+
+test('a room is its organization’s by the name the iPhone gave, with a gateway of its own or not', (t) => {
+  const [design, sales, notes] = ['ab', 'cd', 'ef'].map((byte) => byte.repeat(32))
+  const map = gatewaysOf({
+    orgs: [{ id: 'acme', name: 'Acme', gateway: 'https://watch.acme.example/', rooms: [design] }],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [sales.toUpperCase()] }]
+  })
+  t.alike(orgOf(map, design), { id: 'acme', name: 'Acme' })
+  t.alike(orgOf(map, sales), { id: 'beta', name: 'Beta Studio' }, 'on the build’s gateway')
+  t.is(orgOf(map, notes), null, 'a personal room')
+  t.alike(gatewaysOf(map), map, 'what is kept reads back the same')
+
+  const unnamed = gatewaysOf({
+    orgs: [{ gateway: 'https://watch.acme.example/', rooms: [design] }]
+  })
+  t.is(orgOf(unnamed, design), null, 'an older iPhone names none: the room stays unlabelled')
+
+  const two = gatewaysOf({
+    orgs: [{ gateway: 'https://watch.acme.example/', rooms: [design] }],
+    others: [{ id: 'beta', name: 'Beta Studio', rooms: [design] }]
+  })
+  t.is(orgOf(two, design), null, 'named by the one whose gateway it goes through, or by none')
 })

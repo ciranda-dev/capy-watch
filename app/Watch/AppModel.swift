@@ -16,6 +16,7 @@ final class AppModel {
   var link: LinkState = .idle
   var connection: Connection = .ok
   var rooms: RoomsState = .loading
+  var orgs: [OrgRow] = []
   var messages: [String: [MessageRow]] = [:]
   var firstUnread: [String: String] = [:]
   var updating = false
@@ -113,7 +114,7 @@ struct RootView: View {
       case .linked:
         NavigationStack(path: $path) {
           RoomsScreen(
-            state: model.rooms, connection: model.connection, updating: model.updating,
+            state: model.rooms, orgs: model.orgs, connection: model.connection, updating: model.updating,
             onOpen: { path.append(Route.room($0.id)) },
             onSettings: { path.append(Route.settings) }
           )

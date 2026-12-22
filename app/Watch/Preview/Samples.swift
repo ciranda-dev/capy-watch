@@ -21,6 +21,20 @@ enum Samples {
     RoomRow(id: "old", name: "2025 retro", look: 1, preview: .deleted, at: ago(400 * 86400)),
   ]
 
+  static let acme = OrgRow(id: "a1" + String(repeating: "0", count: 62), name: "Acme")
+  static let northwind = OrgRow(id: "08" + String(repeating: "0", count: 62), name: "Northwind Logistics do Brasil")
+  static let beta = OrgRow(id: "5e" + String(repeating: "0", count: 62), name: "Beta Studio")
+  static let lume = OrgRow(id: "07" + String(repeating: "0", count: 62), name: "Lume")
+
+  static let orgRooms: [RoomRow] = [
+    rooms[0], rooms[2],
+    RoomRow(id: "general", name: "general", look: 1, org: acme, preview: .text("Standup moved to 10:30"), previewBy: "Bruno", at: ago(90), unread: 2),
+    RoomRow(id: "leadership", name: "leadership", look: 3, org: acme, preview: .voice, previewBy: "Ana", at: ago(5 * 3600)),
+    RoomRow(id: "dispatch", name: "Dispatch São Paulo", look: 2, org: northwind, preview: .text("Truck 14 left the depot"), previewBy: "Carla", at: ago(20 * 60), unread: 12),
+    RoomRow(id: "studio", name: "studio", look: 0, org: beta, preview: .text("Thanks, all good"), previewBy: "Eva", at: ago(27 * 3600)),
+    RoomRow(id: "clients", name: "clients", look: 4, org: beta, preview: .photo, at: ago(4 * 86400), muted: true),
+  ]
+
   static let messages: [MessageRow] = [
     MessageRow(id: "1", author: ana, mine: false, at: ago(26 * 3600), body: .text("Draft of the agenda is in Files.")),
     MessageRow(id: "2", author: ana, mine: false, at: ago(26 * 3600 - 60), body: .file(name: "agenda.pdf", size: "1.2 MB")),
@@ -81,6 +95,19 @@ struct GalleryView: View {
     case "rooms-offline": RoomsScreen(state: .rooms(Samples.rooms), connection: .noNetwork)
     case "rooms-gateway": RoomsScreen(state: .rooms(Samples.rooms), connection: .gatewayUnreachable)
     case "rooms-empty": RoomsScreen(state: .empty)
+    case "rooms-orgs": RoomsScreen(state: .rooms(Samples.orgRooms))
+    case "rooms-orgs-long": RoomsScreen(state: .rooms(Array(Samples.orgRooms[4...6])))
+    case "rooms-org-empty":
+      RoomsScreen(state: .rooms(Array(Samples.orgRooms[1...3])), orgs: [Samples.acme, Samples.lume])
+    case "rooms-no-map":
+      RoomsScreen(state: .rooms(Samples.orgRooms.map { var row = $0; row.org = nil; return row }.sorted { $0.at! > $1.at! }))
+    case "room-org": RoomScreen(room: Samples.orgRooms[2], messages: Array(Samples.messages[4...5]), firstUnread: "5")
+    case "room-org-long": RoomScreen(room: Samples.orgRooms[4], messages: Array(Samples.messages[4...5]))
+    case "notification-org":
+      NotificationScreen(title: "general", text: "Bruno: Standup moved to 10:30", opened: true, org: Samples.acme)
+    case "notification-org-long":
+      NotificationScreen(title: "Dispatch São Paulo", text: "Carla: Truck 14 left the depot", opened: true, org: Samples.northwind)
+    case "notification-org-locked": NotificationScreen(title: "general", text: "", opened: false, org: Samples.acme)
     case "room": RoomScreen(room: Samples.rooms[0], messages: Samples.messages, firstUnread: "5")
     case "room-failed": RoomScreen(room: Samples.rooms[0], messages: Samples.failed)
     case "room-new": RoomScreen(room: Samples.rooms[0], messages: Array(Samples.messages[4...5]), firstUnread: "5")

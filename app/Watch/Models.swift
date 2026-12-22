@@ -22,6 +22,11 @@ struct Person: Hashable {
   var photo: Data? = nil
 }
 
+struct OrgRow: Identifiable, Hashable {
+  var id: String
+  var name: String
+}
+
 enum Preview: Hashable {
   case none
   case text(String)
@@ -40,6 +45,7 @@ struct RoomRow: Identifiable, Hashable {
   var id: String
   var name: String
   var look: Int
+  var org: OrgRow? = nil
   var photo: Data? = nil
   var preview: Preview = .none
   var previewBy: String? = nil

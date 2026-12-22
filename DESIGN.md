@@ -14,8 +14,12 @@ relay ([capy-watch-gateway](https://github.com/ciranda-dev/capy-watch-gateway)) 
 peers that keep the rooms, to the words device while linking, and to members online when it is told to look for them.
 
 **A gateway for each organization.** The build names one gateway (`CapyRelayURL`) and its blind peers; the link and
-every room go through it until the app is given a map, `setGateways { orgs: [{ gateway, blindPeers, rooms }] }`, each
-room named by its discovery key in hex. A room an organization names then goes through that organization's gateway
+every room go through it until the app is given a map,
+`setGateways { orgs: [{ id, name, gateway, blindPeers, rooms }], others: [{ id, name, rooms }] }` (`lib/gateways.js`),
+each room named by its discovery key in hex. `others` are the organizations with no gateway of their own: their rooms
+stay on the build's, and a build from before them reads the map without them. An organization's `id` and `name` are
+what the room list, a room and its notifications show it by (`rooms` gives each room's `org`, `orgs` lists them, the
+notification's worklet reads the kept map); an iPhone that names none leaves its rooms unlabelled. A room an organization names then goes through that organization's gateway
 (and its blind peers, or the build's when it names none), each gateway on a session of its own (`lib/network.js`), and
 a room no organization names stays on the build's. The map is kept in `gateways.json`; when it changes, a room that
 moves is filed on its new gateway's session and the session it left is made again without it, as blind-peering can't
@@ -32,6 +36,7 @@ which the watch applies whenever it changes and again after an erase.
 | -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `index.js`           | capy-watch                         | `Watch`: the store, the link, the rooms, which gateway each room goes through, `watch.json`                |
 | `lib/network.js`     | capy-watch                         | one gateway's session: the relayed DHT, Hyperswarm and the blind peers' client, made again when it ends    |
+| `lib/gateways.js`    | capy-watch                         | the iPhone's map, checked whole: each organization's gateway, name and rooms                               |
 | `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                          |
 | `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written |
 | `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                        |
@@ -250,7 +255,7 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
 - **The worklet** (`app/worklet.js`): capy-watch through bare-kit-swift, on a thread of its own, as `bare-watchos` runs
   its switch. Its `fetch` is bare-foundation's URLSession. `Bare.argv`: the folder it keeps the watch in (the App
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
-  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `cancelLink`, `rooms`, `page`, `file`,
+  (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `cancelLink`, `rooms`, `orgs`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
   `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.
