@@ -439,7 +439,7 @@ final class Client {
         id: room.id, name: room.name, look: Self.look(room.id), org: room.org.map { OrgRow(id: $0.id, name: $0.name) },
         host: room.org?.host, photo: room.photo.flatMap { Data(base64Encoded: $0) },
         preview: last.map { Self.preview($0.body) } ?? .none,
-        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: last?.at, muted: room.muted,
+        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last { $0.line == nil }?.at, muted: room.muted,
         standing: Self.standings[room.standing ?? ""] ?? .member)
     }
     model.rooms = rows.isEmpty ? .empty : .rooms(rows.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) })

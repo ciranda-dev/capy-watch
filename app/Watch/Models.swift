@@ -212,7 +212,7 @@ struct ContactRow: Identifiable, Hashable {
 
 enum ContactsState: Hashable {
   case loading
-  // reached: false when the account's writers weren't all read, or the worklet didn't answer
+  // reached: false when nobody had the account's writers, one wasn't read to its end, or the worklet didn't answer
   case people([ContactRow], requests: Int, reached: Bool)
 }
 
