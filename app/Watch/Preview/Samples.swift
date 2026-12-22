@@ -6,8 +6,8 @@ enum Samples {
   static let now = Date()
   static func ago(_ seconds: TimeInterval) -> Date { now.addingTimeInterval(-seconds) }
 
-  static let ana = Person(name: "Ana", tag: "#i1hp", look: 1)
-  static let bruno = Person(name: "Bruno", tag: "#7f2q", look: 3)
+  static let ana = Person(name: "Ana", tag: "#i1hp", look: 1, status: "🍜 Lunch")
+  static let bruno = Person(name: "Bruno", tag: "#7f2q", look: 3, meetingEnds: .distantFuture)
   static let me = Person(name: "You", tag: "#k9ma", look: 0)
 
   static let code = LinkCode(nameplate: "4821", secret: "QK7M3X")

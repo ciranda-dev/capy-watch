@@ -633,7 +633,9 @@ final class Client {
   private struct Message: Decodable {
     let id, author, tag, kind: String
     let at: Double
-    let name, text: String?
+    let name, text, status: String?
+    let clears: Double?
+    let meeting: Double?
     let mine, locked: Bool
     let files: [Attachment]?
     let voice: Voice?
@@ -680,7 +682,9 @@ final class Client {
   private static let me = Person(name: "", tag: "", look: 0)
 
   private func row(_ m: Message) -> MessageRow {
-    let author = Person(name: m.name ?? String(localized: "Someone"), tag: "#" + m.tag, look: Self.look(m.author))
+    let author = Person(
+      name: m.name ?? String(localized: "Someone"), tag: "#" + m.tag, look: Self.look(m.author), status: m.status,
+      statusEnds: m.clears.map { Date(timeIntervalSince1970: $0 / 1000) }, meetingEnds: m.meeting.map { Date(timeIntervalSince1970: $0 / 1000) })
     var row = MessageRow(id: m.id, author: author, mine: m.mine, at: Date(timeIntervalSince1970: m.at / 1000), body: .locked)
     if m.locked { return row }
     let files = m.files ?? []

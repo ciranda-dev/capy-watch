@@ -51,8 +51,8 @@ struct RoomScreen: View {
             let next = i + 1 < messages.count ? messages[i + 1] : nil
             // the start of the room's history is over the first day, not one of its own
             let newDay = prev == nil || Self.isStart(prev?.line) || !When.sameDay(prev!.at, m.at)
-            let newGroup = newDay || prev?.author != m.author || prev?.mine != m.mine
-            let last = next == nil || next!.author != m.author || !When.sameDay(next!.at, m.at)
+            let newGroup = newDay || !Self.same(prev?.author, m.author) || prev?.mine != m.mine
+            let last = next == nil || !Self.same(next!.author, m.author) || !When.sameDay(next!.at, m.at)
             if newDay, !Self.isStart(m.line) { DayPill(text: When.day(m.at)).padding(.vertical, 4) }
             if m.id == firstUnread { NewMessagesLine() }
             if let line = m.line {
@@ -70,6 +70,18 @@ struct RoomScreen: View {
               }
               .padding(.top, 4)
               .padding(.horizontal, 2)
+              let status = (m.author.statusEnds ?? .distantFuture) > Date() ? m.author.status : nil
+              let meeting = (m.author.meetingEnds ?? .distantPast) > Date()
+              if let line = status ?? (meeting ? "📅 " + String(localized: "In a meeting") : nil) {
+                Text(verbatim: line)
+                  .font(Type.meta)
+                  .foregroundStyle(p.text3)
+                  .lineLimit(1)
+                  .privacySensitive()
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .padding(.leading, 23)
+                  .padding(.trailing, 2)
+              }
             }
             CapyBubble(
               message: m, lastOfGroup: last, onRetry: m.send == .failed ? { onRetry(m) } : nil, roomId: room.id,
@@ -196,6 +208,11 @@ extension RoomScreen {
   static func isStart(_ line: LineRow?) -> Bool {
     if case .start = line { return true }
     return false
+  }
+
+  // the same person whatever status each row carried when it was read
+  static func same(_ a: Person?, _ b: Person) -> Bool {
+    a?.tag == b.tag && a?.name == b.name && a?.look == b.look
   }
 }
 

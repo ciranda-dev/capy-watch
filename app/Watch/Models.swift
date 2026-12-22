@@ -20,6 +20,9 @@ struct Person: Hashable {
   var tag: String
   var look: Int
   var photo: Data? = nil
+  var status: String? = nil
+  var statusEnds: Date? = nil
+  var meetingEnds: Date? = nil
 }
 
 struct OrgRow: Identifiable, Hashable {

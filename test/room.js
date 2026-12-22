@@ -11,6 +11,7 @@ const c = require('compact-encoding')
 const { OplogMessage } = require('autobase/lib/messages')
 const { Room } = require('../lib/room')
 const state = require('../lib/state')
+const { Identity, generateWords, signable } = require('capy-worker/lib/identity')
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', name))
 
@@ -36,6 +37,50 @@ test('should let go of the blocks it asked for when they come too late', async (
     t.ok(core.ranges > 0, 'asked for (limit ' + limit + ')')
     t.is(core.destroyed, core.ranges, 'and let go')
   }
+})
+
+test('should show a person’s status from their own signed profile, the newest, until it clears', async (t) => {
+  const room = roomOf(null)
+  const [ana, bo] = await Promise.all([
+    Identity.from(generateWords()),
+    Identity.from(generateWords())
+  ])
+  const profile = (status, at, clears = 0, by = ana, meeting = 0) => {
+    const value = { key: ana.key, name: 'Ana', look: 1, status, at, photo: null, clears, meeting }
+    value.proof = by.sign(signable.profile(value))
+    return { name: '@capy/set-profile', value }
+  }
+  const w = { identity: ana.key }
+  t.is(room.statusOf(ana.hex), null, 'none before a profile')
+  t.is(room._take(w, profile('🍜 Lunch', 5)), null, 'a profile is no message')
+  t.is(room.statusOf(ana.hex)?.text, '🍜 Lunch')
+  room._take(w, profile('Older', 4))
+  t.is(
+    room.statusOf(ana.hex)?.text,
+    '🍜 Lunch',
+    'an older one, read from history, never replaces it'
+  )
+  room._take(w, profile('Forged', 9, 0, bo))
+  room._take({ identity: bo.key }, profile('Forged', 9))
+  t.is(room.statusOf(ana.hex)?.text, '🍜 Lunch', 'only one Ana signed, from her own writer')
+  const clears = Date.now() + 60000
+  room._take(w, profile('🚌 Commuting', 6, clears))
+  t.alike(
+    room.statusOf(ana.hex),
+    { text: '🚌 Commuting', clears, meeting: null },
+    'shown until it clears, which the watch is told'
+  )
+  room._take(w, profile('🤒 Out sick', 7, Date.now() - 1))
+  t.is(room.statusOf(ana.hex), null, 'and hidden after')
+  const ends = Date.now() + 60000
+  room._take(w, profile('', 8, 0, ana, ends))
+  t.alike(
+    room.statusOf(ana.hex),
+    { text: null, clears: null, meeting: ends },
+    'in a meeting, from the profile'
+  )
+  room._take(w, profile('', 9, 0, ana, Date.now() - 1))
+  t.is(room.statusOf(ana.hex), null, 'until its time')
 })
 
 test('should keep a change to save until it is saved', async (t) => {

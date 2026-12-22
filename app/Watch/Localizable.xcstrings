@@ -1565,6 +1565,28 @@
         }
       }
     },
+    "In a meeting": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em reunião"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En una reunión"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في اجتماع"
+          }
+        }
+      }
+    },
     "It couldn't be kept on this watch. Tap to try again.": {
       "localizations": {
         "pt-BR": {

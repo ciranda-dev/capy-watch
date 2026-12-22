@@ -52,11 +52,15 @@ function serve(stream, open, { push = null } = {}) {
   }
 
   function messageOf(m, room) {
+    const status = room.statusOf(m.author)
     return {
       id: m.id,
       at: m.at,
       author: m.author,
       name: m.name,
+      status: status?.text ?? null,
+      clears: status?.clears ?? null,
+      meeting: status?.meeting ?? null,
       tag: z32.encode(b4a.from(m.author, 'hex')).slice(0, 4),
       mine: m.author === b4a.toString(watch.state.identity, 'hex'),
       kind: m.kind,
