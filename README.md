@@ -79,7 +79,8 @@ npm run lint
 ```
 
 The tests run the watch against a local testnet with a real blind peer and people's devices as
-[capy-worker](https://github.com/ciranda-dev/capy-worker) runs them.
+[capy-worker](https://github.com/ciranda-dev/capy-worker) runs them. `./build.sh test` runs the app's Swift tests
+(`app/Tests`) in the watchOS simulator.
 
 ## Layout
 

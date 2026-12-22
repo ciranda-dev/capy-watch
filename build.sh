@@ -118,14 +118,20 @@ xcode() {
   local sdk="$1" destination="$2"
   shift 2
   (cd "$ROOT/app" && BARE_KIT_LOCAL=1 xcodebuild -project CapyWatch.xcodeproj -scheme CapyWatch -sdk "$sdk" \
-    -destination "$destination" -derivedDataPath "$ROOT/build/DerivedData" "$@" build)
+    -destination "$destination" -derivedDataPath "$ROOT/build/DerivedData" "$@")
 }
 
 step_app() {
   log "app"
   (cd "$ROOT/app" && xcodegen generate --quiet)
-  xcode watchsimulator "generic/platform=watchOS Simulator"
-  xcode watchos "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO
+  xcode watchsimulator "generic/platform=watchOS Simulator" build
+  xcode watchos "generic/platform=watchOS" CODE_SIGNING_ALLOWED=NO build
+}
+
+step_test() {
+  log "test"
+  (cd "$ROOT/app" && xcodegen generate --quiet)
+  xcode watchsimulator "platform=watchOS Simulator,name=$SIMULATOR" test
 }
 
 # Release builds for devices and the simulator, zipped with their SHA-256: Capy on the iPhone embeds them
@@ -142,7 +148,7 @@ step_release() {
     products="$ROOT/build/DerivedData/Build/Products/Release-$sdk"
     if [ "$sdk" = watchos ]; then platform=watchOS signing=NO; else platform="watchOS Simulator" signing=YES; fi
     xcode "$sdk" "generic/platform=$platform" -configuration Release CODE_SIGNING_ALLOWED="$signing" \
-      CAPY_RELAY_URL="$CAPY_RELAY_URL" CAPY_BLIND_PEERS="${CAPY_BLIND_PEERS:-}"
+      CAPY_RELAY_URL="$CAPY_RELAY_URL" CAPY_BLIND_PEERS="${CAPY_BLIND_PEERS:-}" build
     app="$products/CapyWatch.app"
     # Xcode signs ad hoc only for the simulator, where it puts the entitlements in the binary
     if [ "$sdk" = watchos ]; then

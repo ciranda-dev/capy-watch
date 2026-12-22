@@ -34,6 +34,9 @@ targets:
   CapyWatch:
     type: application
     platform: watchOS
+    scheme:
+      testTargets:
+        - CapyWatchTests
     sources:
       - path: Watch
       - path: Shared
@@ -63,6 +66,18 @@ targets:
         embed: true
       - package: BareKit
       - package: libwebp
+  CapyWatchTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources:
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp.tests
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: CapyWatch
   NotificationService:
     type: app-extension
     platform: watchOS
