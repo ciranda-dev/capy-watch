@@ -37,8 +37,8 @@
   "author": "Ciranda",
   "license": "AGPL-3.0-only",
   "dependencies": {
-    "@ciranda/dht-relay": "^0.5.1",
-    "@ciranda/dht-relay-http": "^0.2.0",
+    "@ciranda/dht-relay": "^0.5.2",
+    "@ciranda/dht-relay-http": "^0.2.1",
     "autobase": "^7.28.2",
     "b4a": "^1.9.1",
     "bare-events": "^2.10.3",
