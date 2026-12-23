@@ -40,7 +40,7 @@ final class Client {
 
   private var bridge: Bridge? {
     if started == nil, !Self.relay.isEmpty, let folder = Storage.folder {
-      // never the App Group's store instead: one moved out before would start a second writer in every room
+      // never the App Group's store instead: once moved out, a store there would fork this watch's writers
       guard let store = Storage.store else {
         log.fault("the worklet didn't start: the store has no folder out of the App Group")
         return nil
@@ -134,7 +134,7 @@ final class Client {
     let shown = model.phase
     Task {
       var state: State?
-      // the notification extension's worklet may hold the store a moment
+      // the extension never holds the store: this only starts again a worklet that didn't answer as it started
       for delay in [0, 1, 3] where state == nil && model.phase == shown {
         if delay > 0 {
           restart()
