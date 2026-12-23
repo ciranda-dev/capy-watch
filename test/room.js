@@ -230,8 +230,101 @@ test('should take no key for a message hidden, and drop one whose message is del
   again.dirty = true
   await again._keep()
   t.is(again.given.size, 0, 'every one, once out of the room')
-  t.is(again.givenLog.length, 0)
   await again.close()
+  const last = new Room(store, data, signer, resolved)
+  await last.open()
+  t.teardown(() => last.close())
+  t.is(last.given.size, 0, 'and none read again')
+  t.is(await last.givenLog.get(0, { wait: false }), null, 'their block gone from the disk')
+})
+
+test('should take no key once out of the room, nor after a restart', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  room.whole = true
+  Object.defineProperty(room, 'standing', { value: 'removed' })
+  room.dirty = true
+  await room._keep()
+  const given = lockedIn(room, 0)
+  await room.addKeys([given])
+  t.ok(given.message.locked, 'a late answer opens nothing')
+  t.is(room.givenLog.length, 0, 'and keeps nothing')
+  await room.close()
+  const again = new Room(store, data, signer, resolved)
+  await again.open()
+  t.teardown(() => again.close())
+  t.is(again.given.size, 0, 'nor after a restart')
+})
+
+test('should take a key again whose log failed to keep it, and drop again what failed to go', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  room.whole = true
+  const [first, second] = [lockedIn(room, 0), lockedIn(room, 1)]
+  const append = room.givenLog.append.bind(room.givenLog)
+  room.givenLog.append = () => Promise.reject(new Error('disk full'))
+  await t.exception(room.addKeys([first]), /disk full/)
+  t.ok(first.message.locked, 'locked again, so it is asked for again')
+  t.alike(room.wanted(), [first.id, second.id].sort().reverse())
+  room.givenLog.append = append
+  await room.addKeys([first, second])
+  t.absent(first.message.locked, 'taken the next time it comes')
+
+  room.hidden = (message) => message === first.message
+  room.givenLog.append = () => Promise.reject(new Error('disk full'))
+  room.dirty = true
+  await t.exception(room._keep(), /disk full/)
+  t.is(room.given.size, 2, 'both kept while the log isn’t rewritten')
+  room.givenLog.append = append
+  room.dirty = true
+  await room._keep()
+  t.alike([...room.given.keys()], [second.id], 'dropped once it is')
+  await room.close()
+  const again = new Room(store, data, signer, resolved)
+  await again.open()
+  t.teardown(() => again.close())
+  t.alike([...again.given.keys()], [second.id])
+})
+
+test('should lose no key kept when it stops as it drops one', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  room.whole = true
+  const [first, second] = [lockedIn(room, 0), lockedIn(room, 1)]
+  await room.addKeys([first, second])
+  // the first change to the log is the last: a stop right after it
+  let stopped = false
+  for (const name of ['append', 'truncate', 'clear']) {
+    const op = room.givenLog[name].bind(room.givenLog)
+    room.givenLog[name] = (...args) => {
+      if (stopped) return Promise.reject(new Error('stopped'))
+      stopped = true
+      return op(...args)
+    }
+  }
+  room.hidden = (message) => message === first.message
+  room.dirty = true
+  await room._keep().catch(noop)
+  await room.close()
+  const again = new Room(store, data, signer, resolved)
+  await again.open()
+  t.teardown(() => again.close())
+  t.alike([...again.given.keys()], [second.id], 'the one kept, read again')
 })
 
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
@@ -302,7 +395,7 @@ test('should open an edit with a key a member gives, and drop it once its messag
   room.dirty = true
   await room._keep()
   t.is(room.given.size, 0, 'dropped once its message is deleted')
-  t.is(room.givenLog.length, 0)
+  t.is(await room.givenLog.get(0, { wait: false }), null, 'from the disk too')
 })
 
 test('should keep records in the log before the place past them, and save none still unsaved', async (t) => {
@@ -529,6 +622,8 @@ function lateCore(length, { late }) {
 function resolved() {
   return Promise.resolve()
 }
+
+function noop() {}
 
 async function until(fn, ms = 2000) {
   const start = performance.now()
