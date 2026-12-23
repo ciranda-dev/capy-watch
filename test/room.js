@@ -413,6 +413,35 @@ test('should drop a key given for a message no page holds once its author is ref
   t.alike([...room.given.keys()], [second.id], 'its author banned or purged: its key goes')
 })
 
+test('should write when every peer of a writer has told it has less than the watch already read', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  core.peers = [{ remoteSynced: true, remoteLength: 1 }]
+  core.update = () => Promise.resolve(false)
+  const room = roomOf(storeOf(core))
+  gated(room)
+  room._follow(core.key, crypto.randomBytes(32), 0).scanned = 2
+  room.whole = true
+  await t.exception(room.send('Hello'), /past the gate/, 'no peer could have more of it')
+})
+
+test('should refuse a write at once, never loop, when a reading ends with nothing new', async (t) => {
+  const alone = lateCore(1, { late: 0 })
+  const short = lateCore(2, { late: 0 })
+  short.peers = [{ remoteSynced: false, remoteLength: 0 }]
+  short.update = () => Promise.resolve(false)
+  const cores = [alone, short]
+  const room = roomOf({
+    get: ({ key } = {}) => cores.find((c) => key && b4a.equals(key, c.key)) ?? alone
+  })
+  gated(room)
+  room._follow(alone.key, crypto.randomBytes(32), 0)
+  room._follow(short.key, crypto.randomBytes(32), 0).scanned = 2
+  room.whole = true
+  const started = Date.now()
+  await t.exception(room.send('Hello'), /still reading this room/)
+  t.ok(Date.now() - started < 1000, 'refused at once, the worklet free')
+})
+
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
   const store = new Corestore(await t.tmp())
   t.teardown(() => store.close())
