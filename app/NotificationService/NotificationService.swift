@@ -57,8 +57,8 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
       // started under the lock: none once the push is finished, as nothing would terminate it
       guard try lock.withLock({ () throws -> Bool in
         guard handler != nil else { return false }
-        self.worklet = worklet
         try worklet.start(bundle, arguments: [folder.path])
+        self.worklet = worklet
         return true
       }) else { return nil }
       try await ipc.write(Data((payload + "\n").utf8))
