@@ -54,10 +54,8 @@ final class VoiceRecorder {
       phase = .denied
     default:
       phase = .asking
-      AVAudioApplication.requestRecordPermission { granted in
-        Task { @MainActor in
-          if granted { self.begin(fixture: nil) } else { self.phase = .denied }
-        }
+      Task {
+        if await AVAudioApplication.requestRecordPermission() { begin(fixture: nil) } else { phase = .denied }
       }
     }
   }
@@ -99,15 +97,7 @@ final class VoiceRecorder {
     try session.setCategory(.playAndRecord, mode: .default, policy: .default, options: [])
     try session.setActive(true)
     let engine = AVAudioEngine()
-    let input = engine.inputNode
-    let format = input.outputFormat(forBus: 0)
-    guard format.channelCount > 0, format.sampleRate > 0 else { throw VoiceCodecError.noCodec }
-    let resampler = try MonoResampler(from: format)
-    let queue = self.queue
-    input.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
-      guard let mono = try? resampler.convert(buffer) else { return }
-      queue.async { [weak self] in self?.feed(mono, into: take) }
-    }
+    try listen(to: engine.inputNode, into: take)
     engine.prepare()
     try engine.start()
     self.engine = engine
@@ -119,6 +109,18 @@ final class VoiceRecorder {
       NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
         Task { @MainActor in self?.stop() }
       })
+  }
+
+  // nonisolated: the tap runs on the audio thread, where a closure made on the main actor traps
+  nonisolated func listen(to node: AVAudioNode, into take: VoiceTake) throws {
+    let format = node.outputFormat(forBus: 0)
+    guard format.channelCount > 0, format.sampleRate > 0 else { throw VoiceCodecError.noCodec }
+    let resampler = try MonoResampler(from: format)
+    let queue = self.queue
+    node.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
+      guard let mono = try? resampler.convert(buffer) else { return }
+      queue.async { [weak self] in self?.feed(mono, into: take) }
+    }
   }
 
   private func feedFixture(_ url: URL, into take: VoiceTake) {

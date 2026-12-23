@@ -1,0 +1,52 @@
+@preconcurrency import AVFAudio
+import XCTest
+import os
+
+@testable import CapyWatch
+
+@MainActor
+final class VoiceRecorderTests: XCTestCase {
+  // the watch's microphone gives 16 kHz mono, and its tap runs off the main thread
+  nonisolated static func tone(_ format: AVAudioFormat) -> AVAudioSourceNode {
+    let step = 2 * Double.pi * 440 / format.sampleRate
+    let phase = OSAllocatedUnfairLock(initialState: 0.0)
+    return AVAudioSourceNode(format: format) { _, _, frames, list in
+      let out = UnsafeMutableAudioBufferListPointer(list)[0].mData!.assumingMemoryBound(to: Float.self)
+      phase.withLock { p in
+        for i in 0..<Int(frames) {
+          out[i] = Float(sin(p)) * 0.5
+          p += step
+        }
+      }
+      return noErr
+    }
+  }
+
+  func testTheMicrophoneTapRecordsOffTheMainThread() async throws {
+    let mic = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+    let engine = AVAudioEngine()
+    let source = Self.tone(mic)
+    engine.attach(source)
+    engine.connect(source, to: engine.mainMixerNode, format: mic)
+    try engine.enableManualRenderingMode(.offline, format: voiceFormat, maximumFrameCount: 4800)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voice-test-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let take = try VoiceTake(folder: folder)
+    let recorder = VoiceRecorder()
+    try recorder.listen(to: source, into: take)
+    try engine.start()
+    try await Task.detached {
+      let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 4800)!
+      for _ in 0..<20 { _ = try engine.renderOffline(4800, to: buffer) }
+    }.value
+    for _ in 0..<300 where take.ms < 1500 { try await Task.sleep(nanoseconds: 10_000_000) }
+    source.removeTap(onBus: 0)
+    engine.stop()
+    let result = try take.finish()
+    XCTAssertGreaterThan(result.duration, 1500, "the tap's buffers reached the take")
+    XCTAssertLessThanOrEqual(result.duration, 2100)
+    let decoded = try OpusDecoder.decode(try WebM.demux(result.webm)) { _ in }
+    XCTAssertGreaterThan(decoded.ms, 1500)
+  }
+}
