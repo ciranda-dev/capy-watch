@@ -422,20 +422,23 @@ function filesIn(dir, base = dir) {
     .sort()
 }
 
-// what this process holds open, as lsof lists it; null where there is no lsof (Bare, a system without it)
+// what this process holds open, as lsof lists it; null in Bare, which has no child_process, or with no lsof
 function openFiles() {
+  if (globalThis.Bare) return null
+  const { execFileSync } = require('child_process')
+  let out = null
   try {
-    const { execFileSync } = require('child_process')
-    const out = execFileSync('lsof', ['-n', '-P', '-p', String(process.pid), '-F', 'n'], {
+    out = execFileSync('lsof', ['-n', '-P', '-p', String(process.pid), '-F', 'n'], {
       encoding: 'utf8'
     })
-    return out
-      .split('\n')
-      .filter((line) => line.startsWith('n'))
-      .map((line) => line.slice(1))
-  } catch {
-    return null
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    throw err
   }
+  return out
+    .split('\n')
+    .filter((line) => line.startsWith('n'))
+    .map((line) => line.slice(1))
 }
 
 test('should stop a link that is cancelled', SLOW, async (t) => {
