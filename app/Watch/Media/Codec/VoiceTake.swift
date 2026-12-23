@@ -16,6 +16,18 @@ final class VoiceTake: Sendable {
     private let maxSamples = VoiceRules.watchMaxMs * 48
     // Added to on the recording queue, read on the main actor
     private let frames = OSAllocatedUnfairLock(initialState: FrameMeter())
+    // a buffer this take lost, not resampled or not encoded: it is a failed one
+    private let lost = OSAllocatedUnfairLock(initialState: false)
+
+    var broken: Bool { lost.withLock { $0 } }
+
+    // true only the first time, so a loss is logged once a take
+    func lose() -> Bool {
+        lost.withLock { seen in
+            defer { seen = true }
+            return !seen
+        }
+    }
 
     init(folder: URL) throws {
         self.folder = folder

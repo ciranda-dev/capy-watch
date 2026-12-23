@@ -51,18 +51,6 @@ final class VoiceRecorderTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(decoded.ms, result.duration - VoiceMeta.duration(samples: Int(take.encoder.preSkip)) - 1)
   }
 
-  #if DEBUG
-  func testATakeStartsWithNoBufferMissing() {
-    UserDefaults.standard.set("/nonexistent.wav", forKey: "voiceFixture")
-    defer { UserDefaults.standard.removeObject(forKey: "voiceFixture") }
-    let recorder = VoiceRecorder()
-    recorder.broken.withLock { $0 = true } // as the take before left it
-    recorder.start()
-    XCTAssertFalse(recorder.broken.withLock { $0 }, "a take isn't failed by the one before")
-    recorder.discard()
-  }
-  #endif
-
   func testATakeABufferWentMissingFromIsAFailedOne() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voice-test-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -72,7 +60,12 @@ final class VoiceRecorderTests: XCTestCase {
     let take = try VoiceTake(folder: folder)
     try take.add(buffer)
     let recorder = VoiceRecorder()
-    recorder.broken.withLock { $0 = true } // as the tap does when a buffer doesn't resample
-    XCTAssertThrowsError(try recorder.finished(take), "never shown as a good recording")
+    let otherFolder = folder.appendingPathComponent("other")
+    try FileManager.default.createDirectory(at: otherFolder, withIntermediateDirectories: true)
+    let other = try VoiceTake(folder: otherFolder)
+    try other.add(buffer)
+    XCTAssertTrue(other.lose(), "as the tap does when a buffer doesn't resample")
+    XCTAssertThrowsError(try recorder.finished(other), "never shown as a good recording")
+    XCTAssertNoThrow(try recorder.finished(take), "and no other take failed with it")
   }
 }

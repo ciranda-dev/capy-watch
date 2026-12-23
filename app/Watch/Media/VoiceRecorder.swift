@@ -34,8 +34,6 @@ final class VoiceRecorder {
   private var engine: AVAudioEngine?
   private var feeder: Task<Void, Never>?
   private let queue = DispatchQueue(label: "dev.ciranda.capy.watchkitapp.voice")
-  // a buffer the tap couldn't resample: the take misses part of what was said
-  let broken = OSAllocatedUnfairLock(initialState: false)
   nonisolated private static let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "voice")
   private var observers: [NSObjectProtocol] = []
   private var warned = false
@@ -79,7 +77,6 @@ final class VoiceRecorder {
       self.folder = folder
       let take = try VoiceTake(folder: folder)
       recording = take
-      broken.withLock { $0 = false }
       elapsed = 0
       levels = []
       reachedLimit = false
@@ -122,13 +119,12 @@ final class VoiceRecorder {
     guard format.channelCount > 0, format.sampleRate > 0 else { throw VoiceCodecError.noCodec }
     let resampler = try MonoResampler(from: format)
     let queue = self.queue
-    let broken = self.broken
     node.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
       do {
         let mono = try resampler.convert(buffer)
         queue.async { [weak self] in self?.feed(mono, into: take) }
       } catch {
-        guard !broken.withLock({ seen in defer { seen = true }; return seen }) else { return }
+        guard take.lose() else { return }
         Self.log.error("the microphone's buffers don't resample: \(error.localizedDescription, privacy: .public)")
       }
     }
@@ -137,7 +133,7 @@ final class VoiceRecorder {
   // a take a buffer went missing from is a failed one, never shown as fine
   func finished(_ take: VoiceTake) throws -> VoiceTake.Result {
     let result = try take.finish()
-    if broken.withLock({ $0 }) { throw VoiceCodecError.encodeFailed }
+    if take.broken { throw VoiceCodecError.encodeFailed }
     return result
   }
 
@@ -165,8 +161,7 @@ final class VoiceRecorder {
     do {
       try take.add(buffer)
     } catch {
-      // a buffer that didn't encode is missing from the take, as one the tap couldn't resample
-      guard !broken.withLock({ seen in defer { seen = true }; return seen }) else { return }
+      guard take.lose() else { return }
       Self.log.error("a buffer didn't encode: \(error.localizedDescription, privacy: .public)")
       return
     }
