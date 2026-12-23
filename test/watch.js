@@ -433,6 +433,30 @@ test('should keep nothing of a link whose rooms fail to open', async (t) => {
   t.absent(fs.existsSync(path.join(storage, 'watch.json')), 'and nothing kept')
 })
 
+test('should keep its store out of the shared folder, and move one kept there before', async (t) => {
+  const root = await t.tmp()
+  const storage = path.join(root, 'group', 'capy')
+  const keep = path.join(root, 'own', 'capy', 'store')
+  const options = { relay: 'http://127.0.0.1:1', fetch: () => new Promise(noop) }
+  const before = new Watch(storage, options)
+  await before.ready()
+  const core = before.store.get({ name: 'kept' })
+  await core.append(b4a.from('hello'))
+  const key = core.key
+  await before.close()
+
+  const watch = new Watch(storage, { ...options, keep })
+  await watch.ready()
+  t.absent(fs.existsSync(path.join(storage, 'store')), 'no store, so no lock, in the shared folder')
+  const again = watch.store.get({ name: 'kept' })
+  await again.ready()
+  t.alike(again.key, key, 'the same store')
+  t.alike(await again.get(0), b4a.from('hello'), 'with what it kept')
+  await watch.erase()
+  t.absent(fs.existsSync(keep), 'erased with the rest')
+  t.absent(fs.existsSync(storage))
+})
+
 test('should write nothing back once erased', async (t) => {
   const { watch, storage } = await offline(t)
   watch.state = { rooms: [] }

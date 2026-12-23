@@ -18,13 +18,17 @@ const ROTATE_CHECK = 60 * 60 * 1000
 const HOLD_WAIT = 20 * 1000
 
 class Watch extends ReadyResource {
-  constructor(storage, { relay, fetch, blindPeers = [], members = true }) {
+  constructor(
+    storage,
+    { relay, fetch, blindPeers = [], members = true, keep = path.join(storage, 'store') }
+  ) {
     super()
     this.members = members
     this.storage = storage
+    this.keep = moved(path.join(storage, 'store'), keep)
     this.file = path.join(storage, 'watch.json')
     this.gatewaysFile = path.join(storage, 'gateways.json')
-    this.store = new Corestore(path.join(storage, 'store'))
+    this.store = new Corestore(this.keep)
     this.relay = relay
     this.fetch = fetch
     this.blindPeers = blindPeers
@@ -365,6 +369,7 @@ class Watch extends ReadyResource {
 
   async erase() {
     await this.close()
+    await fs.promises.rm(this.keep, { recursive: true, force: true })
     await fs.promises.rm(this.storage, { recursive: true, force: true })
   }
 
@@ -396,6 +401,18 @@ function addedIn({ welcome, statuses, writers, heads }) {
 function phoneCode(code) {
   const { nameplate, secret } = codeOf(code)
   return { nameplate, secret: secret.toUpperCase() }
+}
+
+// iOS kills an app suspended with a lock in an App Group (0xdead10cc): a store kept there before moves out
+function moved(from, to) {
+  if (from === to || fs.existsSync(to)) return to
+  try {
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.renameSync(from, to)
+  } catch (err) {
+    if (err.code !== 'ENOENT') return from // kept where it is: its rooms' writers are in it
+  }
+  return to
 }
 
 function keyOf(relay, blindPeers) {

@@ -3,11 +3,11 @@ const { URLSession, URLRequest } = require('bare-foundation')
 const Watch = require('..')
 const { serve } = require('./rpc')
 
-const [storage, relay, blindPeers = ''] = Bare.argv
+const [storage, relay, blindPeers = '', keep] = Bare.argv
 
 const rpc = serve(
   Bare.IPC,
-  () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers) }),
+  () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers), keep }),
   { push }
 )
 

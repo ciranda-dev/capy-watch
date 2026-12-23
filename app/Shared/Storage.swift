@@ -35,6 +35,23 @@ enum Storage {
     return folder
   }
 
+  // the worklet's corestore: out of the App Group, where its lock gets the app killed as it is suspended (0xdead10cc)
+  static var store: URL? {
+    do {
+      var folder = try FileManager.default.url(
+        for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+      ).appendingPathComponent("capy", isDirectory: true)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try folder.setResourceValues(values)
+      return folder.appendingPathComponent("store", isDirectory: true)
+    } catch {
+      log.fault("the store's folder wasn't made: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
   // the worklet's watch.json: written once a link is kept, gone with an erase
   static func linked(in folder: URL) -> Bool {
     FileManager.default.fileExists(atPath: folder.appendingPathComponent("watch.json").path)

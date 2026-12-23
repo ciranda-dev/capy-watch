@@ -39,9 +39,9 @@ final class Client {
   private init() {}
 
   private var bridge: Bridge? {
-    if started == nil, !Self.relay.isEmpty, let folder = Storage.folder {
+    if started == nil, !Self.relay.isEmpty, let folder = Storage.folder, let store = Storage.store {
       do {
-        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers])
+        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers, store.path])
         bridge.onEvent = { [weak self] name, data in self?.event(name, data) }
         bridge.onEnd = { [weak self, weak bridge] in
           if let self, self.started === bridge { self.ended() }
