@@ -47,6 +47,7 @@ final class VoiceRecorderTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(result.duration, 1500, "the tap's buffers reached the take")
     XCTAssertLessThanOrEqual(result.duration, 2100)
     let decoded = try OpusDecoder.decode(try WebM.demux(result.webm)) { _ in }
-    XCTAssertGreaterThanOrEqual(decoded.ms, 1400)
+    // all of the take but the encoder's priming, which the decoder drops
+    XCTAssertGreaterThanOrEqual(decoded.ms, result.duration - VoiceMeta.duration(samples: Int(take.encoder.preSkip)) - 1)
   }
 }
