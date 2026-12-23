@@ -179,7 +179,7 @@ test('should take a key a member gives only if it opens its own message', async 
   t.is(kept.length, 0, 'and nothing kept')
   await room.addKeys([{ id, secret }])
   t.is(message.text, 'Before the link')
-  t.alike(kept, [[[id, b4a.toString(secret, 'hex'), author]]], 'kept for the next start')
+  t.alike(kept, [[[id, b4a.toString(secret, 'hex'), author, null]]], 'kept for the next start')
 })
 
 test('should ask and take no key before the history is read whole, nor once out of the room', async (t) => {
@@ -392,6 +392,25 @@ test('should open, and save, when the log of given keys can’t be cleared', asy
   again.dirty = true
   await again._keep()
   t.is(await again.givenLog.get(0, { wait: false }), null, 'cleared by a later keep')
+})
+
+test('should drop a key given for a message no page holds once its author is refused', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  t.teardown(() => room.close())
+  room.whole = true
+  const [first, second] = [lockedIn(room, 0), lockedIn(room, 1)]
+  await room.addKeys([first, second])
+  room.messages.delete(first.id) // as after a restart, before any page reads it again
+  room.records.hides = (author, at) => author === first.message.author && at === 1700000000000
+  room.dirty = true
+  await room._keep()
+  t.alike([...room.given.keys()], [second.id], 'its author banned or purged: its key goes')
 })
 
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
