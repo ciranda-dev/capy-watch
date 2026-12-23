@@ -369,8 +369,8 @@ class Watch extends ReadyResource {
 
   async erase() {
     await this.close()
-    await fs.promises.rm(this.keep, { recursive: true, force: true })
     await fs.promises.rm(this.storage, { recursive: true, force: true })
+    await fs.promises.rm(this.keep, { recursive: true, force: true })
   }
 
   async _close() {
@@ -410,7 +410,10 @@ function moved(from, to) {
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.renameSync(from, to)
   } catch (err) {
-    if (err.code !== 'ENOENT') return from // kept where it is: its rooms' writers are in it
+    if (err.code !== 'ENOENT') {
+      console.error('the store stays in the App Group: ' + err.code)
+      return from // its rooms' writers are in it
+    }
   }
   return to
 }

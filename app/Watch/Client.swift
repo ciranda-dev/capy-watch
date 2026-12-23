@@ -39,9 +39,11 @@ final class Client {
   private init() {}
 
   private var bridge: Bridge? {
-    if started == nil, !Self.relay.isEmpty, let folder = Storage.folder, let store = Storage.store {
+    if started == nil, !Self.relay.isEmpty, let folder = Storage.folder {
       do {
-        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers, store.path])
+        // with no folder of its own the store stays in the App Group, as before
+        let store = Storage.store.map { [$0.path] } ?? []
+        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers] + store)
         bridge.onEvent = { [weak self] name, data in self?.event(name, data) }
         bridge.onEnd = { [weak self, weak bridge] in
           if let self, self.started === bridge { self.ended() }

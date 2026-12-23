@@ -44,7 +44,11 @@ enum Storage {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       var values = URLResourceValues()
       values.isExcludedFromBackup = true
-      try folder.setResourceValues(values)
+      do {
+        try folder.setResourceValues(values)
+      } catch {
+        log.error("the store's folder is backed up: \(error.localizedDescription, privacy: .public)")
+      }
       return folder.appendingPathComponent("store", isDirectory: true)
     } catch {
       log.fault("the store's folder wasn't made: \(error.localizedDescription, privacy: .public)")
