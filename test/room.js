@@ -283,7 +283,10 @@ test('should take a key again whose log failed to keep it, and drop again what f
   room.hidden = (message) => message === first.message
   room.givenLog.append = () => Promise.reject(new Error('disk full'))
   room.dirty = true
-  await t.exception(room._keep(), /disk full/)
+  const failed = []
+  room.on('error', (err) => failed.push(err.message))
+  await room._keep()
+  t.alike(failed, ['disk full'], 'said, and the save goes on')
   t.is(room.given.size, 2, 'both kept while the log isn’t rewritten')
   room.givenLog.append = append
   room.dirty = true
@@ -350,6 +353,45 @@ test('should clear the blocks a failed clear left, without opening the room agai
   room.dirty = true
   await room._keep()
   t.is(await room.givenLog.get(0, { wait: false }), null, 'cleared by the next keep')
+})
+
+test('should open, and save, when the log of given keys can’t be cleared', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  room.whole = true
+  const [first, second] = [lockedIn(room, 0), lockedIn(room, 1)]
+  await room.addKeys([first])
+  await room.addKeys([second])
+  room.givenLog.clear = () => Promise.reject(new Error('disk full'))
+  room.hidden = (message) => message === first.message
+  room.dirty = true
+  await room._keep()
+  t.ok(await room.givenLog.get(0, { wait: false }), 'what the drop left still on the disk')
+  await room.close()
+
+  const Hypercore = require('hypercore')
+  const clear = Hypercore.prototype.clear
+  Hypercore.prototype.clear = () => Promise.reject(new Error('disk full'))
+  let saves = 0
+  const again = new Room(store, data, signer, () => Promise.resolve(saves++))
+  t.teardown(() => again.close())
+  try {
+    await again.open()
+    t.alike([...again.given.keys()], [second.id], 'opened, its kept key read')
+    again.dirty = true
+    await again._keep()
+    t.is(saves, 1, 'and saved though the clear failed')
+  } finally {
+    Hypercore.prototype.clear = clear
+  }
+  again.dirty = true
+  await again._keep()
+  t.is(await again.givenLog.get(0, { wait: false }), null, 'cleared by a later keep')
 })
 
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
