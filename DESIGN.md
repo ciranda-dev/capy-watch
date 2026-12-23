@@ -46,6 +46,7 @@ room joined after the link reaches the watch once both are in reach. It also sen
 | `lib/gateways.js`    | capy-watch                         | the iPhone's map, checked whole: each organization's gateway, name and rooms                               |
 | `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                          |
 | `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written |
+| `lib/keys.js`        | capy-watch                         | the keys a page can't open, asked of the members' devices online on the room's presence channel            |
 | `lib/contacts.js`    | capy-watch                         | the account's contacts, contact requests and direct rooms, read from its devices' writers                  |
 | `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                        |
 | `lightwriters.js`    | capy-worker main                   | every member's device wakes the watch's writer in its room's Autobase                                      |
@@ -107,8 +108,15 @@ peer, on which its store replicates (the blind peer serves any core it keeps on 
 **Opening.** A message's `info.wrapped` is its place in its author's keys core (named by the author's
 `set-prekey`, found in their writer); the block there (keybox.js) holds the secret sealed to each device's newest
 prekey, and the watch opens the one sealed to one of its own, then the box (shred.js, AES-256-GCM, the room and the
-id as additional data). A message from before the watch's prekey existed stays locked, as on any device that came
-later (keybox.js: nobody gets anything old).
+id as additional data). A message from before the watch's prekey existed has no copy for it, so the watch asks the
+members' devices online for its key as they ask each other (`lib/keys.js`, capy-worker's `presence-keys.js` and
+`keyrounds.js`): on each connection to a member it opens the room's `capy/presence` channel and speaks only its keys
+message, the capability made from the room's encryption key and the connection's handshake (`keyCapOf`), then the
+person's identity signed over that handshake by the watch's lineage, then the ids of what a page shows locked, newest
+first, 512 a connection, each once. Nothing is said before the other side proves the room's key, and nothing more is
+given than any device with that key already gets from them; a key is taken only if it opens its own message's box
+(or its edit's), and kept in a core of its own (`given/<room>`, sealed with the room's key), so those messages open
+again with every member off. Its own hello is never sent, so the watch isn't shown online. No capy-worker change.
 
 **Voice messages.** A voice message's pieces and end (`@capy/add-video`) count only from the writer of its message,
 the first of each place, as capy-worker's apply takes them; its end gives its length and waveform, and the same
@@ -271,6 +279,9 @@ per start); the blind peer's key it dials and when; the topic of the four digits
 when it looks for members (`members: true`); the sizes and times of encrypted frames. Never a secret key (a
 non-custodial `connect` carries none), never a core's key or discovery key (they travel inside Noise to the blind
 peer), never content.
+
+A member's device the watch reaches (`members: true`): what it learns of any other device with the room's key that
+asks it for keys: the person's identity, and the ids of the messages whose keys the watch lacks.
 
 The blind peer: what it learns of any member's device. It holds the room's cores without their encryption key; it
 sees a client (from the relay's address, with a key new at every start) ask for the room's writers and keys cores and

@@ -12,6 +12,7 @@ const { OplogMessage } = require('autobase/lib/messages')
 const { Room } = require('../lib/room')
 const state = require('../lib/state')
 const { Identity, generateWords, signable } = require('capy-worker/lib/identity')
+const { seal, newSecret } = require('capy-worker/lib/shred')
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', name))
 
@@ -155,6 +156,26 @@ async function headsAt(room, index) {
   const block = await room.writer.get(index)
   return c.decode(OplogMessage, block).node.heads
 }
+
+test('should take a key a member gives only if it opens its own message', async (t) => {
+  const room = roomOf(null)
+  const kept = []
+  room.givenLog = { append: (data) => resolved(kept.push(JSON.parse(b4a.toString(data)))) }
+  const id = '001700000000000-0a0b0c0d'
+  const secret = newSecret()
+  const box = seal({ text: 'Before the link' }, secret, room._aad(id))
+  const message = { id, info: {}, box, locked: true, text: null }
+  room.messages.set(id, message)
+  await room.addKeys([
+    { id, secret: newSecret() },
+    { id: '001700000000001-0a0b0c0d', secret }
+  ])
+  t.ok(message.locked, 'not with another key, nor with its key given for another id')
+  t.is(kept.length, 0, 'and nothing kept')
+  await room.addKeys([{ id, secret }])
+  t.is(message.text, 'Before the link')
+  t.alike(kept, [[[id, b4a.toString(secret, 'hex')]]], 'kept for the next start')
+})
 
 function dataOf() {
   return {

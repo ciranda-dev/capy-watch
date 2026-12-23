@@ -18,7 +18,7 @@ const recorded = JSON.parse(fixture('voice-desktop.json')).pieces.map((piece) =>
 const { duration, waveform } = JSON.parse(fixture('voice-watch.meta.json'))
 const measured = { duration, waveform }
 
-async function linked(t) {
+async function linked(t, { members = false, before = noop } = {}) {
   const root = await t.tmp()
   const net = await startNet(root)
   t.teardown(() => net.close(), { order: Infinity })
@@ -29,13 +29,14 @@ async function linked(t) {
   const roomId = await ana.account.addRoom('Design', { at: Date.now() })
   const [{ invite }] = await ana.account.getRooms()
   const brunoRoom = await bruno.account.joinRoom(invite)
+  await before({ ana, bruno, roomId })
 
   const storage = path.join(root, 'watch')
   const watch = new Watch(storage, {
     relay: net.relay,
     fetch,
     blindPeers: [net.blindPeer],
-    members: false
+    members
   })
   await watch.ready()
   const states = []
@@ -94,6 +95,51 @@ test(
     t.teardown(() => again.close())
     await again.ready()
     t.is(again.room(later).name, 'Later', 'kept across a restart')
+  }
+)
+
+test(
+  'should open the messages written before its link, with the keys of the members online',
+  SLOW,
+  async (t) => {
+    const ids = []
+    const before = async ({ ana, roomId }) => {
+      for (let i = 0; i < 3; i++) {
+        ids.push(await ana.account.addMessage(roomId, 'Before ' + i, { at: Date.now() }))
+      }
+      await until(() => synced(ana), 'Ana on the blind peer')
+    }
+    const { net, ana, bruno, watch, storage } = await linked(t, { members: true, before })
+    t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+    const room = [...watch.rooms.values()][0]
+    let changes = 0
+    room.on('changed', () => changes++)
+    const page = await room.page()
+    t.ok(
+      ids.every((id) => page.some((m) => m.id === id)),
+      'read, with no copy of their keys for this watch'
+    )
+    await until(
+      () => ids.every((id) => room.messages.get(id).locked === false),
+      'opened with the keys a member’s device gave'
+    )
+    t.alike(
+      ids.map((id) => room.messages.get(id).text),
+      ['Before 0', 'Before 1', 'Before 2']
+    )
+    t.ok(changes > 0, 'said as a change, so the app shows them')
+    await watch.close()
+    await Promise.all([ana.close(), bruno.close()])
+
+    const alone = new Watch(storage, { relay: net.relay, fetch, blindPeers: [net.blindPeer] })
+    t.teardown(() => alone.close())
+    await alone.ready()
+    const again = await [...alone.rooms.values()][0].page()
+    t.alike(
+      ids.map((id) => again.find((m) => m.id === id)?.text),
+      ['Before 0', 'Before 1', 'Before 2'],
+      'kept, so they open again with every member off'
+    )
   }
 )
 
