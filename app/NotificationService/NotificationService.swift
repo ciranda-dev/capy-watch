@@ -4,9 +4,10 @@ import UserNotifications
 import os
 
 // nothing of a push or a text is logged
-final class NotificationService: UNNotificationServiceExtension {
+// the system calls it on any thread: the content and its handler are behind the lock
+final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
   private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp.notification", category: "push")
-  private var worklet: Worklet?
+  private let lock = NSLock()
   private var content: UNMutableNotificationContent?
   private var handler: ((UNNotificationContent) -> Void)?
 
@@ -30,34 +31,17 @@ final class NotificationService: UNNotificationServiceExtension {
     content.categoryIdentifier = "" // room_message, with its Reply, only once the push names a room
     content.body = String(localized: "New messages")
     content.userInfo["opened"] = false
-    self.content = content
-    self.handler = handler
-    guard let payload = request.content.userInfo["payload"] as? String else { return finish() }
-    Task { @MainActor in
-      let opened = await open(payload)
-      if let opened {
-        if let room = opened.room { content.title = room }
-        if let failed = opened.orgError { log.error("the organizations' map: \(failed, privacy: .public)") }
-        if let org = opened.org {
-          content.subtitle = org.host ?? org.name
-          content.userInfo["orgId"] = org.id
-          if org.host != nil { content.userInfo["sharedWith"] = org.name }
-        }
-        content.threadIdentifier = opened.roomId
-        content.userInfo["roomId"] = opened.roomId
-        content.categoryIdentifier = "room_message"
-        if let text = opened.text {
-          content.body = opened.author.map { "\($0): \(text)" } ?? text
-          content.userInfo["opened"] = true
-        }
-      }
-      finish()
+    lock.withLock {
+      self.content = content
+      self.handler = handler
     }
+    guard let payload = request.content.userInfo["payload"] as? String else { return finish(nil) }
+    Task { finish(await open(payload)) }
   }
 
   override func serviceExtensionTimeWillExpire() {
     log.notice("the push wasn't opened in time")
-    finish()
+    finish(nil)
   }
 
   private func open(_ payload: String) async -> Opened? {
@@ -68,7 +52,6 @@ final class NotificationService: UNNotificationServiceExtension {
     guard let folder = Storage.folder else { return nil }
     do {
       let worklet = try Worklet()
-      self.worklet = worklet
       let ipc = try IPC(worklet: worklet)
       try worklet.start(bundle, arguments: [folder.path])
       try await ipc.write(Data((payload + "\n").utf8))
@@ -88,9 +71,30 @@ final class NotificationService: UNNotificationServiceExtension {
     }
   }
 
-  private func finish() {
-    guard let handler, let content else { return }
-    self.handler = nil
+  // once, by the first of the push opened and the time running out
+  private func finish(_ opened: Opened?) {
+    let pending = lock.withLock { () -> (UNMutableNotificationContent, (UNNotificationContent) -> Void)? in
+      guard let handler, let content else { return nil }
+      self.handler = nil
+      return (content, handler)
+    }
+    guard let (content, handler) = pending else { return }
+    if let opened {
+      if let room = opened.room { content.title = room }
+      if let failed = opened.orgError { log.error("the organizations' map: \(failed, privacy: .public)") }
+      if let org = opened.org {
+        content.subtitle = org.host ?? org.name
+        content.userInfo["orgId"] = org.id
+        if org.host != nil { content.userInfo["sharedWith"] = org.name }
+      }
+      content.threadIdentifier = opened.roomId
+      content.userInfo["roomId"] = opened.roomId
+      content.categoryIdentifier = "room_message"
+      if let text = opened.text {
+        content.body = opened.author.map { "\($0): \(text)" } ?? text
+        content.userInfo["opened"] = true
+      }
+    }
     handler(content)
   }
 }
