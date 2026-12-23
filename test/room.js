@@ -529,6 +529,26 @@ test('should refuse a write when a block doesn’t come or no peer has a writer'
   t.ok(room.whole)
 })
 
+test('should read again a writer that grows while another is still read, with no page read', async (t) => {
+  const grows = lateCore(1, { late: 0 })
+  const slow = lateCore(1, { late: 0 })
+  let release = null
+  slow.get = () => new Promise((resolve) => (release = resolve)).then(() => b4a.alloc(1))
+  const room = roomOf({ get: ({ key }) => (b4a.equals(key, grows.key) ? grows : slow) })
+  room.data.scanned = {}
+  const a = room._follow(grows.key, crypto.randomBytes(32))
+  const b = room._follow(slow.key, crypto.randomBytes(32))
+  a.own = b.own = true
+  const scan = room._scan()
+  await until(() => a.scanned === 1 && release)
+  grows.length = 2
+  grows.emit('append')
+  release()
+  t.ok(await scan, 'read to its end')
+  t.is(a.scanned, 2, 'with what came while the other was read')
+  t.is(b.scanned, 1)
+})
+
 test('should ask for keys again for a locked message it tails', async (t) => {
   const core = lateCore(1, { late: 0 })
   const room = roomOf(storeOf(core))
