@@ -77,6 +77,26 @@ test('should ask for the oldest asked first, a round at a time as a member reads
   t.alike(again.slice(88), ids.slice(0, 424), 'and the newest again after them')
 })
 
+test('should ask a channel for a round a minute at most, whatever asks', (t) => {
+  const ids = []
+  const keys = new Keys({ ...roomOf(), wanted: () => ids })
+  const sent = []
+  const channel = {
+    closed: false,
+    userData: { handshakeHash: crypto.randomBytes(32) },
+    messages: { 9: { send: (message) => sent.push(message) } }
+  }
+  keys.asked.set(channel, new Map())
+  const asked = () => sent.flatMap((m) => m.want)
+  for (let i = 0; i < 10; i++) {
+    for (let j = 0; j < 100; j++) ids.unshift(String(i * 100 + j).padStart(4, '0'))
+    keys.ask(i * 1000) // a page, a tail, a scan's end: each with new ids
+  }
+  t.is(asked().length, 512, 'at most 512 in a minute')
+  keys.ask(60 * 1000)
+  t.is(asked().length, 612, 'and as many again as were asked a minute before')
+})
+
 test('should say who it is once a member proves the room’s key, and ask only once its history is read', async (t) => {
   const [watch, member] = await connected(t)
   const ana = await Identity.from(generateWords())

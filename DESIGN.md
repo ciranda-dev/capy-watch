@@ -115,8 +115,9 @@ message, the capability made from the room's encryption key and the connection's
 soon as the other side's capability checks out, the person's identity signed over that handshake by the watch's
 lineage (a member closes a channel that says no identity within 30 s). Only once the room's history was read whole,
 and while the watch is in the room, it asks for the ids of what a page shows locked: the longest unasked first, newest
-first among them, 128 a message and 512 a connection a minute, each again a minute after it was asked there (a message
-it tails locked asks again); with no channel left, it meets its connections again. Nothing is said before the other
+first among them, 128 a message and at most 512 a connection in any minute, whatever asks (a page, a message it tails
+locked, the history's end, a new connection), each again a minute after it was asked there; with no channel left, it
+meets its connections again. Nothing is said before the other
 side proves the room's key, and nothing more is given than any device with that key already gets from them; a key is
 taken only if it opens its own message's box (or its edit's), never for a message the records hide, and kept in a
 core of its own (`given/<room>`, sealed with the room's key, each entry checked on its own as it is read), so those
