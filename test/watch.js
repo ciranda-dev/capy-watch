@@ -114,22 +114,17 @@ test(
     const { net, ana, bruno, watch, storage } = await linked(t, { members: true, before })
     t.teardown(() => Promise.all([ana.close(), bruno.close()]))
     const room = [...watch.rooms.values()][0]
-    let changes = 0
-    room.on('changed', () => changes++)
+    const opened = changed(room, () => ids.every((id) => room.messages.get(id)?.locked === false))
     const page = await room.page()
     t.ok(
       ids.every((id) => page.some((m) => m.id === id)),
       'read, with no copy of their keys for this watch'
     )
-    await until(
-      () => ids.every((id) => room.messages.get(id).locked === false),
-      'opened with the keys a member’s device gave'
-    )
+    t.ok(await opened, 'opened with the keys a member’s device gave, said as a change')
     t.alike(
       ids.map((id) => room.messages.get(id).text),
       ['Before 0', 'Before 1', 'Before 2']
     )
-    t.ok(changes > 0, 'said as a change, so the app shows them')
     await watch.close()
     await Promise.all([ana.close(), bruno.close()])
 
@@ -144,6 +139,22 @@ test(
     )
   }
 )
+
+// false if no change event finds it so in time
+function changed(room, fn, ms = 60000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => done(false), ms)
+    room.on('changed', check)
+    function check() {
+      if (fn()) done(true)
+    }
+    function done(result) {
+      clearTimeout(timer)
+      room.off('changed', check)
+      resolve(result)
+    }
+  })
+}
 
 async function speak(person, roomId, { end = true } = {}) {
   const clipId = await person.account.startClip(roomId, { kind: 'voice' })
