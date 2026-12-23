@@ -54,8 +54,10 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
       UNNotificationCategory(identifier: "room_message", actions: [reply], intentIdentifiers: []),
       UNNotificationCategory(identifier: "reply_failed", actions: [], intentIdentifiers: []),
     ])
-    center.requestAuthorization(options: [.alert, .sound, .badge, .provisional]) { _, _ in
-      DispatchQueue.main.async { WKApplication.shared().registerForRemoteNotifications() }
+    // async: a completion handler made on the main actor traps when the system calls it off the main thread
+    Task {
+      _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .provisional])
+      WKApplication.shared().registerForRemoteNotifications()
     }
   }
 
