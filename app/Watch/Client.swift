@@ -40,10 +40,13 @@ final class Client {
 
   private var bridge: Bridge? {
     if started == nil, !Self.relay.isEmpty, let folder = Storage.folder {
+      // never the App Group's store instead: one moved out before would start a second writer in every room
+      guard let store = Storage.store else {
+        log.fault("the worklet didn't start: the store has no folder out of the App Group")
+        return nil
+      }
       do {
-        // with no folder of its own the store stays in the App Group, as before
-        let store = Storage.store.map { [$0.path] } ?? []
-        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers] + store)
+        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers, store.path])
         bridge.onEvent = { [weak self] name, data in self?.event(name, data) }
         bridge.onEnd = { [weak self, weak bridge] in
           if let self, self.started === bridge { self.ended() }
