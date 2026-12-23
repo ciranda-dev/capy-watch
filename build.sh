@@ -159,7 +159,7 @@ step_release() {
       codesign --force --sign - --entitlements "$ROOT/app/Watch/CapyWatch.entitlements" "$app"
     fi
     zip="CapyWatch-$version-$sdk.zip"
-    ditto -c -k --sequesterRsrc --keepParent "$app" "$out/$zip"
+    ditto -c -k --norsrc --noextattr --keepParent "$app" "$out/$zip"
     (cd "$out" && shasum -a 256 "$zip" > "$zip.sha256")
   done
   ls -l "$out"
