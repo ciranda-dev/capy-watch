@@ -95,6 +95,17 @@ test('should ask a channel for a round a minute at most, whatever asks', (t) => 
   t.is(asked().length, 512, 'at most 512 in a minute')
   keys.ask(60 * 1000)
   t.is(asked().length, 612, 'and as many again as were asked a minute before')
+  t.ok(
+    keys.later,
+    'what is held back is asked again once the minute has passed, with nothing else to ask it'
+  )
+  const cleared = []
+  const clear = globalThis.clearTimeout
+  globalThis.clearTimeout = (timer) => cleared.push(timer) && clear(timer)
+  const later = keys.later
+  keys.close()
+  globalThis.clearTimeout = clear
+  t.ok(cleared.includes(later), 'and not once the room closes')
 })
 
 test('should say who it is once a member proves the room’s key, and ask only once its history is read', async (t) => {
