@@ -327,6 +327,31 @@ test('should lose no key kept when it stops as it drops one', async (t) => {
   t.alike([...again.given.keys()], [second.id], 'the one kept, read again')
 })
 
+test('should clear the blocks a failed clear left, without opening the room again', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  t.teardown(() => room.close())
+  room.whole = true
+  const only = lockedIn(room, 0)
+  await room.addKeys([only])
+  const clear = room.givenLog.clear.bind(room.givenLog)
+  room.givenLog.clear = () => Promise.reject(new Error('disk full'))
+  room.hidden = (message) => message === only.message
+  room.dirty = true
+  await room._keep().catch(noop)
+  t.is(room.given.size, 0, 'the key dropped')
+  t.ok(await room.givenLog.get(0, { wait: false }), 'its block still on the disk')
+  room.givenLog.clear = clear
+  room.dirty = true
+  await room._keep()
+  t.is(await room.givenLog.get(0, { wait: false }), null, 'cleared by the next keep')
+})
+
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
   const store = new Corestore(await t.tmp())
   t.teardown(() => store.close())
