@@ -279,7 +279,9 @@ What it still can't do as apply does:
   where the last reading got to (kept in `watch.json` only after the records it found are in the log); a send, a
   voice message, a reaction, an edit or a vote waits up to 20 s for every writer to be read to its end (waiting for a
   peer as a page does), and otherwise fails with "Capy is still reading this room: try again", so nothing is wrapped
-  to someone banned long before the newest page. A writer no peer has is read on the next page.
+  to someone banned long before the newest page. A writer no peer has (after the wait for one, until the history was
+  first read whole) can't be read, so it counts as read at the length the watch knows and never blocks a write; one a
+  peer has must be read to a length a peer confirmed.
 - **Calls, reports, a removed device without a claim, the account's own mutes of rooms, a secure room's settings**:
   not read (the watch reads no secure room).
 - **A room made after the link** comes when the iPhone links the watch again (above), not by itself.

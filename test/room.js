@@ -558,7 +558,7 @@ test('should read the history again when a peer comes in the time a write waits'
   await t.exception(room.send('Hello'), /past the gate/, 'written once that peer had it read')
 })
 
-test('should refuse a write when a block doesn’t come or no peer has a writer', async (t) => {
+test('should refuse a write when a block doesn’t come, from a peer there or one that comes', async (t) => {
   for (const peers of [[{}], []]) {
     const core = lateCore(2, { late: Infinity })
     core.peers = peers
@@ -600,10 +600,10 @@ test('should read again a writer that grows while another is still read, with no
   t.is(b.scanned, 1)
 })
 
-test('should take a writer as read only once a peer confirmed its length', async (t) => {
+test('should take a writer a peer has as read only once a peer confirmed its length', async (t) => {
   const synced = { remoteSynced: true, remoteLength: 0 }
   for (const [peers, upgraded, whole] of [
-    [[], false, false],
+    [[], false, true],
     [[{ remoteSynced: false, remoteLength: 0 }], false, false],
     [[synced], false, true],
     [[{}], true, true]
@@ -620,6 +620,28 @@ test('should take a writer as read only once a peer confirmed its length', async
     t.is(await room._scan(), whole, JSON.stringify({ peers, upgraded }))
     t.is(room.whole, whole)
   }
+})
+
+test('should take a writer no peer has as read at its local length, and write in the room', async (t) => {
+  const core = lateCore(2, { late: Infinity })
+  core.update = () => Promise.resolve(false)
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  gated(room)
+  room._follow(core.key, crypto.randomBytes(32), 0)
+  setTimeout(() => core.emit('peer-add'), 10) // a peer that went again at once
+  const started = Date.now()
+  await t.exception(room.send('Hello'), /past the gate/, 'written though none of its blocks came')
+  t.ok(Date.now() - started < 1000, 'within the wait')
+  t.ok(room.whole, 'its history taken as read')
+  t.is(room.data.scanned[b4a.toString(core.key, 'hex')], undefined, 'none of it taken as scanned')
+
+  core.peers = [{ remoteSynced: false, remoteLength: 0 }]
+  core.get = () => Promise.resolve(b4a.alloc(1))
+  room.whole = false
+  gated(room)
+  await t.exception(room.send('Hello'), /still reading this room/, 'one a peer has is read first')
+  t.absent(room.whole, 'to a length a peer confirmed')
 })
 
 test('should tell a removed or muted person at once, before the history is read', async (t) => {
