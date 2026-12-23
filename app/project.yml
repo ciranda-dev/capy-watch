@@ -47,6 +47,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp
         PRODUCT_NAME: CapyWatch
         SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Watch/Info.plist
@@ -75,6 +76,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp.tests
         SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: CapyWatch
@@ -89,6 +92,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp.notification
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Capy Notifications
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements

@@ -12,12 +12,11 @@ final class VoiceRecorderTests: XCTestCase {
     let phase = OSAllocatedUnfairLock(initialState: 0.0)
     return AVAudioSourceNode(format: format) { _, _, frames, list in
       let out = UnsafeMutableAudioBufferListPointer(list)[0].mData!.assumingMemoryBound(to: Float.self)
-      phase.withLock { p in
-        for i in 0..<Int(frames) {
-          out[i] = Float(sin(p)) * 0.5
-          p += step
-        }
+      let start = phase.withLock { p in
+        defer { p += step * Double(frames) }
+        return p
       }
+      for i in 0..<Int(frames) { out[i] = Float(sin(start + step * Double(i))) * 0.5 }
       return noErr
     }
   }
