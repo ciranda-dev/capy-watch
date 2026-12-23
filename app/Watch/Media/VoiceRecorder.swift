@@ -162,7 +162,14 @@ final class VoiceRecorder {
 
   /// On the recording queue: the samples to the encoder, the levels and the time to the screen.
   nonisolated private func feed(_ buffer: AVAudioPCMBuffer, into take: VoiceTake) {
-    guard (try? take.add(buffer)) != nil else { return }
+    do {
+      try take.add(buffer)
+    } catch {
+      // a buffer that didn't encode is missing from the take, as one the tap couldn't resample
+      guard !broken.withLock({ seen in defer { seen = true }; return seen }) else { return }
+      Self.log.error("a buffer didn't encode: \(error.localizedDescription, privacy: .public)")
+      return
+    }
     let ms = take.ms
     let level = take.meter.level
     let full = take.full
