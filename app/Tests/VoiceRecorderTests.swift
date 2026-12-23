@@ -51,6 +51,18 @@ final class VoiceRecorderTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(decoded.ms, result.duration - VoiceMeta.duration(samples: Int(take.encoder.preSkip)) - 1)
   }
 
+  #if DEBUG
+  func testATakeStartsWithNoBufferMissing() {
+    UserDefaults.standard.set("/nonexistent.wav", forKey: "voiceFixture")
+    defer { UserDefaults.standard.removeObject(forKey: "voiceFixture") }
+    let recorder = VoiceRecorder()
+    recorder.broken.withLock { $0 = true } // as the take before left it
+    recorder.start()
+    XCTAssertFalse(recorder.broken.withLock { $0 }, "a take isn't failed by the one before")
+    recorder.discard()
+  }
+  #endif
+
   func testATakeABufferWentMissingFromIsAFailedOne() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voice-test-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

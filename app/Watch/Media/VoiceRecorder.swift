@@ -79,6 +79,7 @@ final class VoiceRecorder {
       self.folder = folder
       let take = try VoiceTake(folder: folder)
       recording = take
+      broken.withLock { $0 = false }
       elapsed = 0
       levels = []
       reachedLimit = false
@@ -122,7 +123,6 @@ final class VoiceRecorder {
     let resampler = try MonoResampler(from: format)
     let queue = self.queue
     let broken = self.broken
-    broken.withLock { $0 = false }
     node.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
       do {
         let mono = try resampler.convert(buffer)
