@@ -3,6 +3,7 @@ import AVFoundation
 import Foundation
 import Observation
 import WatchKit
+import os
 
 @MainActor
 @Observable
@@ -32,7 +33,8 @@ final class VoiceRecorder {
   private var recording: VoiceTake?
   private var engine: AVAudioEngine?
   private var feeder: Task<Void, Never>?
-  let queue = DispatchQueue(label: "dev.ciranda.capy.watchkitapp.voice")
+  private let queue = DispatchQueue(label: "dev.ciranda.capy.watchkitapp.voice")
+  nonisolated private static let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "voice")
   private var observers: [NSObjectProtocol] = []
   private var warned = false
   private var reviewPlayer: AVAudioPlayer?
@@ -117,10 +119,21 @@ final class VoiceRecorder {
     guard format.channelCount > 0, format.sampleRate > 0 else { throw VoiceCodecError.noCodec }
     let resampler = try MonoResampler(from: format)
     let queue = self.queue
+    let failed = OSAllocatedUnfairLock(initialState: false)
     node.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
-      guard let mono = try? resampler.convert(buffer) else { return }
-      queue.async { [weak self] in self?.feed(mono, into: take) }
+      do {
+        let mono = try resampler.convert(buffer)
+        queue.async { [weak self] in self?.feed(mono, into: take) }
+      } catch {
+        guard !failed.withLock({ seen in defer { seen = true }; return seen }) else { return }
+        Self.log.error("the microphone's buffers don't resample: \(error.localizedDescription, privacy: .public)")
+      }
     }
+  }
+
+  // no buffer the tap gave is still to be fed
+  func drained() {
+    queue.sync {}
   }
 
   private func feedFixture(_ url: URL, into take: VoiceTake) {
@@ -163,7 +176,7 @@ final class VoiceRecorder {
   func stop() {
     guard phase == .recording, let take = recording else { return }
     stopCapture()
-    queue.sync {}
+    drained()
     WKInterfaceDevice.current().play(.stop)
     do {
       let result = try take.finish()

@@ -6,7 +6,6 @@ import os
 
 @MainActor
 final class VoiceRecorderTests: XCTestCase {
-  // the watch's microphone gives 16 kHz mono, and its tap runs off the main thread
   nonisolated static func tone(_ format: AVAudioFormat) -> AVAudioSourceNode {
     let step = 2 * Double.pi * 440 / format.sampleRate
     let phase = OSAllocatedUnfairLock(initialState: 0.0)
@@ -21,6 +20,7 @@ final class VoiceRecorderTests: XCTestCase {
     }
   }
 
+  // the watch's microphone gives 16 kHz mono, and its tap runs off the main thread
   func testTheMicrophoneTapRecordsOffTheMainThread() async throws {
     let mic = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
     let engine = AVAudioEngine()
@@ -42,7 +42,7 @@ final class VoiceRecorderTests: XCTestCase {
     for _ in 0..<300 where take.ms < 1500 { try await Task.sleep(nanoseconds: 10_000_000) }
     source.removeTap(onBus: 0)
     engine.stop()
-    recorder.queue.sync {} // as stop() does: no buffer is fed after the take ends
+    recorder.drained() // as stop() does: no buffer is fed after the take ends
     let result = try take.finish()
     XCTAssertGreaterThanOrEqual(result.duration, 1500, "the tap's buffers reached the take")
     XCTAssertLessThanOrEqual(result.duration, 2100)
