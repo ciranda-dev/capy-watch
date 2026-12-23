@@ -18,7 +18,7 @@ const recorded = JSON.parse(fixture('voice-desktop.json')).pieces.map((piece) =>
 const { duration, waveform } = JSON.parse(fixture('voice-watch.meta.json'))
 const measured = { duration, waveform }
 
-async function linked(t, { members = false, before = noop } = {}) {
+async function linked(t, { members = false, before = noop, keep } = {}) {
   const root = await t.tmp()
   const net = await startNet(root)
   t.teardown(() => net.close(), { order: Infinity })
@@ -36,7 +36,8 @@ async function linked(t, { members = false, before = noop } = {}) {
     relay: net.relay,
     fetch,
     blindPeers: [net.blindPeer],
-    members
+    members,
+    keep: keep && path.join(root, 'own', 'store')
   })
   await watch.ready()
   const states = []
@@ -290,6 +291,124 @@ test(
     t.ok(kept.scanned[anaWriter] > 200, 'where the reading got to, kept')
   }
 )
+
+test(
+  'should show a long room’s newest page at once and read its history on across a kill',
+  { timeout: 900000 },
+  async (t) => {
+    const { net, ana, bruno, roomId, watch, storage } = await linked(t)
+    t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+    const picture = fixture('room.webp')
+    await ana.account.roomSettings.setRoomPhoto(roomId, picture)
+    const anaRoom = ana.account._room(roomId)
+    const room = [...watch.rooms.values()][0]
+    await until(
+      () => anaRoom.base.view.get('@capy/prekeys', { writer: room.writer.key }),
+      'Ana takes its prekey'
+    )
+    for (let i = 0; i < 3000; i++) {
+      await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() })
+    }
+    await until(() => synced(ana), 'Ana on the blind peer', 300000)
+    const anaWriter = b4a.toString(anaRoom.base.local.key, 'hex')
+    const length = anaRoom.base.local.length
+    t.ok(length > 3000, length + ' blocks, the photo near the first')
+
+    const start = Date.now()
+    const page = await room.page()
+    const w = room.writers.get(anaWriter)
+    t.is(page[0].text, 'Ana 2999', 'the newest page, in ' + (Date.now() - start) + ' ms')
+    t.ok(room.scanning && w.scanned < length / 10, 'well before the history is read')
+    await until(() => scannedIn(storage, anaWriter) > 10 * 32, 'some of the history read and kept')
+    await watch.close()
+    const kept = scannedIn(storage, anaWriter)
+    t.ok(kept < length, 'closed in the middle of the history')
+
+    const again = new Watch(storage, {
+      relay: net.relay,
+      fetch,
+      blindPeers: [net.blindPeer],
+      members: false
+    })
+    t.teardown(() => again.close())
+    await again.ready()
+    const back = again.room(room.id)
+    t.is(back.writers.get(anaWriter).scanned, kept, 'reads on from where it stopped')
+    t.alike(back.photo, picture, 'the photo it read before, kept')
+    await back.page()
+    await until(() => !back.scanning, 'the rest of the history read', 300000)
+    t.ok(
+      back.blocks < length - kept + 200,
+      back.blocks + ' blocks read again, not the whole history'
+    )
+    t.is(scannedIn(storage, anaWriter), length, 'all of it read')
+    t.alike(back.photo, picture, 'and the photo shown')
+  }
+)
+
+function scannedIn(storage, writer) {
+  const kept = JSON.parse(fs.readFileSync(path.join(storage, 'watch.json'), 'utf8'))
+  return kept.rooms[0].scanned?.[writer] ?? 0
+}
+
+// iOS kills a suspended app that holds a lock in an App Group (0xdead10cc), which a simulator never does
+test(
+  'should keep no store file or lock in the shared folder, nor hold any of its files open',
+  SLOW,
+  async (t) => {
+    const { ana, bruno, roomId, watch, storage } = await linked(t, { keep: true })
+    t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
+    const room = [...watch.rooms.values()][0]
+    await until(
+      () => ana.account._room(roomId).base.view.get('@capy/prekeys', { writer: room.writer.key }),
+      'Ana takes its prekey'
+    )
+    await ana.account.addMessage(roomId, 'Hello', { at: Date.now() })
+    await until(() => synced(ana), 'Ana on the blind peer')
+    await room.page()
+    await watch.send(room.id, 'From the watch')
+    await watch.contactList()
+    await watch.setGateways({ orgs: [] })
+
+    t.alike(filesIn(storage), ['gateways.json', 'watch.json'], 'only what the extension reads')
+    const open = openFiles()
+    if (open === null) return t.comment('no lsof here: what is held open is not checked')
+    const shared = fs.realpathSync(storage)
+    t.alike(
+      open.filter((file) => file.startsWith(shared)),
+      [],
+      'none held open'
+    )
+  }
+)
+
+function filesIn(dir, base = dir) {
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => {
+      const file = path.join(dir, entry.name)
+      return entry.isDirectory()
+        ? [path.relative(base, file) + '/', ...filesIn(file, base)]
+        : [path.relative(base, file)]
+    })
+    .sort()
+}
+
+// what this process holds open, as lsof lists it; null where there is no lsof (Bare, a system without it)
+function openFiles() {
+  try {
+    const { execFileSync } = require('child_process')
+    const out = execFileSync('lsof', ['-n', '-P', '-p', String(process.pid), '-F', 'n'], {
+      encoding: 'utf8'
+    })
+    return out
+      .split('\n')
+      .filter((line) => line.startsWith('n'))
+      .map((line) => line.slice(1))
+  } catch {
+    return null
+  }
+}
 
 test('should stop a link that is cancelled', SLOW, async (t) => {
   const root = await t.tmp()
