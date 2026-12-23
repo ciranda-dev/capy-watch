@@ -6,6 +6,7 @@ const b4a = require('b4a')
 const crypto = require('hypercore-crypto')
 const Hyperblobs = require('hyperblobs')
 const Watch = require('..')
+const { Room } = require('../lib/room')
 const { newCode } = require('../lib/link')
 const { startNet, device, synced, until } = require('./helpers/net')
 
@@ -294,7 +295,7 @@ test(
 
 test(
   'should show a long room’s newest page at once and read its history on across a kill',
-  { timeout: 900000 },
+  SLOW,
   async (t) => {
     const { net, ana, bruno, roomId, watch, storage } = await linked(t)
     t.teardown(() => Promise.all([ana.close(), bruno.close()]))
@@ -306,23 +307,36 @@ test(
       () => anaRoom.base.view.get('@capy/prekeys', { writer: room.writer.key }),
       'Ana takes its prekey'
     )
-    for (let i = 0; i < 3000; i++) {
+    for (let i = 0; i < 300; i++) {
       await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() })
     }
-    await until(() => synced(ana), 'Ana on the blind peer', 300000)
+    await until(() => synced(ana), 'Ana on the blind peer')
     const anaWriter = b4a.toString(anaRoom.base.local.key, 'hex')
     const length = anaRoom.base.local.length
-    t.ok(length > 3000, length + ' blocks, the photo near the first')
+    const STOP = 4 * 32
 
-    const start = Date.now()
+    // the scan held past its first blocks until the watch closes, as a kill would leave it
+    const blocks = room._blocks.bind(room)
+    let release = null
+    const held = new Promise((resolve) => (release = resolve))
+    room._blocks = (w, start, end) =>
+      room.scanning && hex(w.key) === anaWriter && start >= STOP
+        ? held.then(() => blocks(w, start, end))
+        : blocks(w, start, end)
+    const close = room.close.bind(room)
+    room.close = () => {
+      const closed = close()
+      release()
+      return closed
+    }
+
     const page = await room.page()
-    const w = room.writers.get(anaWriter)
-    t.is(page[0].text, 'Ana 2999', 'the newest page, in ' + (Date.now() - start) + ' ms')
-    t.ok(room.scanning && w.scanned < length / 10, 'well before the history is read')
-    await until(() => scannedIn(storage, anaWriter) > 10 * 32, 'some of the history read and kept')
+    t.is(page[0].text, 'Ana 299', 'the newest page')
+    t.ok(room.scanning, 'before the history is read')
+    await until(() => scannedIn(storage, anaWriter) === STOP, 'some of the history read and kept')
     await watch.close()
     const kept = scannedIn(storage, anaWriter)
-    t.ok(kept < length, 'closed in the middle of the history')
+    t.is(kept, STOP, 'closed in the middle of the history')
 
     const again = new Watch(storage, {
       relay: net.relay,
@@ -336,7 +350,7 @@ test(
     t.is(back.writers.get(anaWriter).scanned, kept, 'reads on from where it stopped')
     t.alike(back.photo, picture, 'the photo it read before, kept')
     await back.page()
-    await until(() => !back.scanning, 'the rest of the history read', 300000)
+    await until(() => !back.scanning, 'the rest of the history read')
     t.ok(
       back.blocks < length - kept + 200,
       back.blocks + ' blocks read again, not the whole history'
@@ -373,6 +387,10 @@ test('should say no error of the readings an erase cuts short, in two rooms', SL
   await watch.erase()
   t.alike(errors, [], 'no error')
 })
+
+function hex(key) {
+  return b4a.toString(key, 'hex')
+}
 
 function scannedIn(storage, writer) {
   const kept = JSON.parse(fs.readFileSync(path.join(storage, 'watch.json'), 'utf8'))
@@ -621,11 +639,31 @@ test('should keep a prekey that fails to publish from failing the link', async (
   const room = new EventEmitter()
   room.publish = () => Promise.reject(new Error('disk full'))
   room.close = () => Promise.resolve()
+  room._failed = Room.prototype._failed
   watch.rooms.set('room', room)
   await t.execution(watch._publish(), 'nobody listens yet')
   const heard = new Promise((resolve) => room.once('error', resolve))
   await watch._publish()
   t.is((await heard).message, 'disk full', 'and said once the app listens')
+})
+
+test('should say no room’s error once the watch is closing, as its link closes', async (t) => {
+  const { watch } = await offline(t)
+  const room = new EventEmitter()
+  room.publish = () => Promise.reject(new Error('The watch is closed'))
+  room.close = () => Promise.resolve()
+  room._failed = Room.prototype._failed
+  watch.rooms.set('room', room)
+  const errors = []
+  room.on('error', (err) => errors.push(err))
+  watch.linking = {
+    close: async () => {
+      await watch._publish()
+      room._failed(new Error('a save to a closed watch'))
+    }
+  }
+  await watch.close()
+  t.alike(errors, [], 'none reaches the app')
 })
 
 test('should keep nothing of a link whose rooms fail to open', async (t) => {

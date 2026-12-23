@@ -256,9 +256,9 @@ class Watch extends ReadyResource {
   async _publish() {
     for (const room of this.rooms.values()) {
       // said only to the app's listeners: an 'error' nobody hears throws (before a link's end)
-      await room
-        .publish()
-        .catch((err) => room.listenerCount('error') > 0 && room.emit('error', err))
+      await room.publish().catch((err) => {
+        if (!this.closing) room._failed(err)
+      })
     }
   }
 
@@ -375,9 +375,11 @@ class Watch extends ReadyResource {
 
   async _close() {
     clearInterval(this.rotating)
+    // closing at once: what they still read would save to a closed watch, which is no error of theirs
+    for (const room of this.rooms.values()) room.closing = true
     if (this.linking) await this.linking.close()
     await this.joining // a room a link again is opening is closed with the rest
-    // together: a room still reading on would save to a closed watch and say it as an error
+    // together: each waits for the blocks its reading asked for, which one after another would add up
     await Promise.all([...this.rooms.values()].map((room) => room.close()))
     const contacts = await this.contacts?.catch(noop)
     await contacts?.close()

@@ -111,17 +111,21 @@ prekey, and the watch opens the one sealed to one of its own, then the box (shre
 id as additional data). A message from before the watch's prekey existed has no copy for it, so the watch asks the
 members' devices online for its key as they ask each other (`lib/keys.js`, capy-worker's `presence-keys.js` and
 `keyrounds.js`): on each connection to a member it opens the room's `capy/presence` channel and speaks only its keys
-message, the capability made from the room's encryption key and the connection's handshake (`keyCapOf`), then the
-person's identity signed over that handshake by the watch's lineage, then the ids of what a page shows locked, newest
-first, 512 a connection at a time, each again a minute after it was asked there (a message it tails locked asks
-again). Nothing is said before the other side proves the room's key, and nothing more is given than any device with
-that key already gets from them; a key is taken only if it opens its own message's box (or its edit's), never for a
-message the records hide, and kept in a core of its own (`given/<room>`, sealed with the room's key), so those messages
-open again with every member off. A delete drops its message's keys from that core, and all of them go once the watch
-is out of the room. Its own hello is never sent, so the watch isn't shown online. No capy-worker change. A secure room
+message, the capability made from the room's encryption key and the connection's handshake (`keyCapOf`), then, as
+soon as the other side's capability checks out, the person's identity signed over that handshake by the watch's
+lineage (a member closes a channel that says no identity within 30 s). Only once the room's history was read whole,
+and while the watch is in the room, it asks for the ids of what a page shows locked: the longest unasked first, newest
+first among them, 128 a message and 512 a connection a minute, each again a minute after it was asked there (a message
+it tails locked asks again); with no channel left, it meets its connections again. Nothing is said before the other
+side proves the room's key, and nothing more is given than any device with that key already gets from them; a key is
+taken only if it opens its own message's box (or its edit's), never for a message the records hide, and kept in a
+core of its own (`given/<room>`, sealed with the room's key, each entry checked on its own as it is read), so those
+messages open again with every member off. A message hidden since (deleted, its author banned, gone or purged, its
+writer removed) drops its keys from that core, and all of them go once the watch is out of the room. Its own hello is never sent, so the watch isn't shown online. No capy-worker change. A secure room
 keeps no history, so the watch never asks for, takes or keeps a key of one: capy-worker's `account-links.js` leaves
 secure rooms out of the link, and a room asks and takes only once its own first writer's `add-room` (its first 32
-blocks) is read and says it isn't secure or ephemeral (`secure: false` in `watch.json`).
+blocks) is read and says it isn't secure or ephemeral (`secure: false` in `watch.json`); 32 blocks with no
+`add-room` settle it as secure.
 
 **Voice messages.** A voice message's pieces and end (`@capy/add-video`) count only from the writer of its message,
 the first of each place, as capy-worker's apply takes them; its end gives its length and waveform, and the same
@@ -273,8 +277,9 @@ What it still can't do as apply does:
   admin) counts as of that time. The first copy of an id it reads, newest first, wins.
 - **What it reads first**: a room's page shows its newest blocks at once and then reads every writer whole, once, from
   where the last reading got to (kept in `watch.json` only after the records it found are in the log); a send, a
-  reaction, an edit or a vote waits for that reading, so nothing is wrapped to someone banned long before the newest
-  page. A writer no peer has is read on the next page.
+  voice message, a reaction, an edit or a vote waits up to 20 s for every writer to be read to its end (waiting for a
+  peer as a page does), and otherwise fails with "Capy is still reading this room: try again", so nothing is wrapped
+  to someone banned long before the newest page. A writer no peer has is read on the next page.
 - **Calls, reports, a removed device without a claim, the account's own mutes of rooms, a secure room's settings**:
   not read (the watch reads no secure room).
 - **A room made after the link** comes when the iPhone links the watch again (above), not by itself.

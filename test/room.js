@@ -12,7 +12,9 @@ const { OplogMessage } = require('autobase/lib/messages')
 const { Room } = require('../lib/room')
 const state = require('../lib/state')
 const { Identity, generateWords, signable } = require('capy-worker/lib/identity')
-const { seal, newSecret } = require('capy-worker/lib/shred')
+const { seal, newSecret, editKeyId } = require('capy-worker/lib/shred')
+
+const READ_AHEAD = 32
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, '..', 'vectors', 'fixtures', name))
 
@@ -160,6 +162,7 @@ async function headsAt(room, index) {
 test('should take a key a member gives only if it opens its own message', async (t) => {
   const room = roomOf(null)
   room.data.secure = false
+  room.whole = true
   const kept = []
   room.givenLog = { append: (data) => resolved(kept.push(JSON.parse(b4a.toString(data)))) }
   const id = '001700000000000-0a0b0c0d'
@@ -179,6 +182,20 @@ test('should take a key a member gives only if it opens its own message', async 
   t.alike(kept, [[[id, b4a.toString(secret, 'hex'), author]]], 'kept for the next start')
 })
 
+test('should ask and take no key before the history is read whole, nor once out of the room', async (t) => {
+  const room = roomOf(null)
+  room.data.secure = false
+  room.givenLog = { append: resolved }
+  const given = lockedIn(room, 0)
+  await room.addKeys([given])
+  t.ok(given.message.locked, 'none before the history is read')
+  room.whole = true
+  Object.defineProperty(room, 'standing', { value: 'removed' })
+  t.absent(room.asksKeys, 'none asked once out')
+  await room.addKeys([given])
+  t.ok(given.message.locked, 'and none taken')
+})
+
 test('should take no key for a message hidden, and drop one whose message is deleted since', async (t) => {
   const store = new Corestore(await t.tmp())
   t.teardown(() => store.close())
@@ -187,22 +204,28 @@ test('should take no key for a message hidden, and drop one whose message is del
   const signer = { device, lineage: null, identity: device.publicKey }
   const room = new Room(store, data, signer, resolved)
   await room.open()
-  const [first, second] = [lockedIn(room, 0), lockedIn(room, 1)]
+  room.whole = true
+  const [first, second, third] = [lockedIn(room, 0), lockedIn(room, 1), lockedIn(room, 2)]
   room.hidden = (message) => message === first.message
-  await room.addKeys([first, second])
+  await room.addKeys([first, second, third])
   t.ok(first.message.locked, 'none for a message hidden')
   t.absent(second.message.locked)
   room.hidden = () => false
   await room.addKeys([first])
-  room.records.deleted = (message) => message.id === first.id
+  room.hidden = (message) => message === first.message || message === third.message
   room.dirty = true
   await room._keep()
-  t.alike([...room.given.keys()], [second.id], 'the deleted one dropped')
+  t.alike(
+    [...room.given.keys()],
+    [second.id],
+    'the ones hidden since dropped, by a ban as by a delete'
+  )
   await room.close()
 
   const again = new Room(store, data, signer, resolved)
   await again.open()
   t.alike([...again.given.keys()], [second.id], 'and gone from its log')
+  again.whole = true
   Object.defineProperty(again, 'standing', { value: 'removed' })
   again.dirty = true
   await again._keep()
@@ -219,8 +242,18 @@ test('should open a room whose log of given keys holds a block it can’t read',
   const signer = { device, lineage: null, identity: device.publicKey }
   const room = new Room(store, data, signer, resolved)
   await room.open()
+  room.whole = true
   const given = lockedIn(room, 0)
   await room.givenLog.append(b4a.from('not json'))
+  const author = b4a.toString(crypto.randomBytes(32), 'hex')
+  const odd = [
+    ['not an id!', 'ab'.repeat(32), author],
+    ['001700000000005-0a0b0c0d', 'zz', author],
+    ['001700000000006-0a0b0c0d', 'ab'.repeat(32), 'nobody'],
+    'not an entry',
+    ['001700000000007-0a0b0c0d', 'ab'.repeat(32), author]
+  ]
+  await room.givenLog.append(b4a.from(JSON.stringify(odd)))
   await room.addKeys([given])
   await room.close()
   await t.execution(
@@ -230,7 +263,46 @@ test('should open a room whose log of given keys holds a block it can’t read',
   const again = new Room(store, data, signer, resolved)
   await again.open()
   t.teardown(() => again.close())
-  t.alike([...again.given.keys()], [given.id], 'the blocks it reads')
+  t.alike(
+    [...again.given.keys()].sort(),
+    ['001700000000007-0a0b0c0d', given.id].sort(),
+    'the entries it reads, each on its own'
+  )
+})
+
+test('should open an edit with a key a member gives, and drop it once its message is deleted', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  t.teardown(() => room.close())
+  room.whole = true
+  const { id, message } = lockedIn(room, 0)
+  message.locked = false
+  const secret = newSecret()
+  const value = {
+    id,
+    n: 1,
+    at: 1700000000001,
+    box: seal({ text: 'Edited' }, secret, room._editAad(id, 1)),
+    wrapped: -1
+  }
+  room.records.edit = (m) => (m.id === id ? { value, writer: 'nobody' } : null)
+  const keyId = editKeyId(value)
+  t.alike(room.wanted(), [keyId], 'its edit wanted')
+  await room.addKeys([{ id: keyId, secret: newSecret() }])
+  t.is(room.view(message).text, null, 'not with another key')
+  await room.addKeys([{ id: keyId, secret }])
+  t.is(room.view(message).text, 'Edited', 'opened with its own')
+  t.alike([...room.given.keys()], [keyId], 'and kept')
+  room.records.deleted = (m) => m.id === id
+  room.dirty = true
+  await room._keep()
+  t.is(room.given.size, 0, 'dropped once its message is deleted')
+  t.is(room.givenLog.length, 0)
 })
 
 test('should keep records in the log before the place past them, and save none still unsaved', async (t) => {
@@ -269,21 +341,74 @@ test('should keep records in the log before the place past them, and save none s
   t.is(room.data.scanned[b4a.toString(w.key, 'hex')], 2)
 })
 
-test('should wrap no key before the room’s history is read whole', async (t) => {
+test('should write nothing before the room’s history is read whole, and nothing if it isn’t', async (t) => {
+  const writes = {
+    send: (room) => room.send('Hello'),
+    react: (room) => room.react('one', '👍', true),
+    edit: (room) => room.edit('one', 'Again'),
+    vote: (room) => room.vote('one', [0]),
+    sendVoice: (room) => room.sendVoice(b4a.alloc(4), { duration: 1000, waveform: [] })
+  }
+  for (const [name, write] of Object.entries(writes)) {
+    for (const whole of [true, false]) {
+      const room = roomOf(null)
+      let read = null
+      room.scanning = new Promise((resolve) => (read = resolve))
+      let passed = null
+      room._mayWrite = () => {
+        passed = Date.now()
+        throw new Error('past the gate')
+      }
+      const written = write(room)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      t.is(passed, null, name + ' waits while the history is read')
+      read(whole)
+      if (whole) {
+        await t.exception(written, /past the gate/, name + ' once it is')
+      } else {
+        await t.exception(written, /still reading this room/, name + ' refused with some unread')
+        t.is(passed, null)
+      }
+    }
+  }
+
   const room = roomOf(null)
   let read = null
   room.scanning = new Promise((resolve) => (read = resolve))
-  let wrapped = false
-  room._copies = () => {
-    wrapped = true
+  let at = null
+  room._wrap = (id, secret, now) => {
+    at = now
     throw new Error('wrapped')
   }
   const sent = room.send('Hello')
   await new Promise((resolve) => setTimeout(resolve, 20))
-  t.absent(wrapped, 'not while the history is read')
-  read()
+  const released = Date.now()
+  read(true)
   await t.exception(sent, /wrapped/)
-  t.ok(wrapped, 'once it is')
+  t.ok(at >= released, 'its time taken once the history is read')
+})
+
+test('should refuse a write when a block doesn’t come or no peer has a writer', async (t) => {
+  for (const peers of [[{}], []]) {
+    const core = lateCore(2, { late: Infinity })
+    core.peers = peers
+    core.update = resolved
+    const room = roomOf(storeOf(core))
+    room._mayWrite = () => {
+      throw new Error('past the gate')
+    }
+    room._follow(core.key, crypto.randomBytes(32), 0)
+    const sent = room.send('Hello')
+    if (peers.length === 0) setTimeout(() => core.emit('peer-add'), 10)
+    await t.exception(sent, /still reading this room/, peers.length + ' peers')
+    t.absent(room.whole, 'and its history isn’t taken as read')
+  }
+  const core = lateCore(2, { late: 0 })
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  room._follow(core.key, crypto.randomBytes(32), 0).own = true
+  t.ok(await room._scan(), 'read to its end')
+  t.ok(room.whole)
 })
 
 test('should ask for keys again for a locked message it tails', async (t) => {
@@ -315,6 +440,7 @@ test('should ask for no key and take none in a secure room, nor before it knows 
     room.givenLog = { append: resolved }
     const w = room._follow(core.key, crypto.randomBytes(32), 0)
     w.own = true
+    room.whole = true
     const given = lockedIn(room, 0)
     await room.addKeys([given])
     t.ok(given.message.locked, 'none before it knows')
@@ -323,6 +449,22 @@ test('should ask for no key and take none in a secure room, nor before it knows 
     t.is(room.data.secure, secure, JSON.stringify(info))
     await room.addKeys([given])
     t.is(given.message.locked, secure, secure ? 'none in a secure room' : 'taken in any other')
+  }
+
+  for (const length of [READ_AHEAD - 1, READ_AHEAD]) {
+    const core = lateCore(length, { late: 0 })
+    const room = roomOf(storeOf(core))
+    room.key = core.key
+    room.hex = b4a.toString(core.key, 'hex')
+    room._follow(core.key, crypto.randomBytes(32), 0).own = true
+    await room._created()
+    t.is(
+      room.data.secure,
+      length === READ_AHEAD ? true : undefined,
+      length +
+        ' blocks with no add-room: ' +
+        (length === READ_AHEAD ? 'taken as secure' : 'read again')
+    )
   }
 })
 

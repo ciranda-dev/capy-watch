@@ -3,7 +3,8 @@ const c = require('compact-encoding')
 const crypto = require('hypercore-crypto')
 const Protomux = require('protomux')
 const NoiseSecretStream = require('@hyperswarm/secret-stream')
-const { keyCapOf } = require('capy-worker/lib/presence-proofs')
+const { keyCapOf, provenKey } = require('capy-worker/lib/presence-proofs')
+const { Identity, generateWords } = require('capy-worker/lib/identity')
 const { Keys } = require('../lib/keys')
 
 test('should meet a member that opens its channel again, and close what it opened', async (t) => {
@@ -47,6 +48,115 @@ test('should ask for a key again a minute after it last asked', (t) => {
   t.is(wants().length, 2, 'and again after it')
 })
 
+test('should ask for the oldest asked first, a round at a time as a member reads them', (t) => {
+  const ids = []
+  for (let i = 599; i >= 0; i--) ids.push(String(i).padStart(3, '0'))
+  const keys = new Keys({ ...roomOf(), wanted: () => ids })
+  const sent = []
+  const channel = {
+    closed: false,
+    userData: { handshakeHash: crypto.randomBytes(32) },
+    messages: { 9: { send: (message) => sent.push(message) } }
+  }
+  keys.asked.set(channel, new Map())
+  keys.ask(0)
+  t.ok(
+    sent.every((m) => m.want.length <= 128),
+    'at most 128 a message, as a member reads them'
+  )
+  t.alike(
+    sent.flatMap((m) => m.want),
+    ids.slice(0, 512),
+    'the newest 512 first'
+  )
+  sent.length = 0
+  keys.ask(60 * 1000)
+  const again = sent.flatMap((m) => m.want)
+  t.is(again.length, 512)
+  t.alike(again.slice(0, 88), ids.slice(512), 'then the older ones never asked')
+  t.alike(again.slice(88), ids.slice(0, 424), 'and the newest again after them')
+})
+
+test('should say who it is once a member proves the room’s key, and ask only once its history is read', async (t) => {
+  const [watch, member] = await connected(t)
+  const ana = await Identity.from(generateWords())
+  const room = {
+    ...roomOf(),
+    asksKeys: false,
+    signer: { identity: ana.key },
+    _sign: (data) => ana.sign(data)
+  }
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  keys.meet(watch)
+  const other = channelOf(member, room)
+  await until(() => other.said.length > 0)
+  other.channel.messages[9].send({ cap: keyCapOf(keys.secret, member, member.isInitiator) })
+  await until(() => other.said.some((m) => m.key))
+  const said = other.said.find((m) => m.key)
+  t.is(
+    provenKey(said, member),
+    ana.hex,
+    'its identity, proven over the connection, as a member checks it'
+  )
+  t.absent(
+    other.said.some((m) => m.want),
+    'nothing asked before the history is read'
+  )
+  room.asksKeys = true
+  keys.ask()
+  await until(() => other.said.some((m) => m.want))
+  t.alike(
+    other.said.find((m) => m.want),
+    { want: ['a'] },
+    'then its keys'
+  )
+})
+
+test('should say nothing to a member with a wrong capability, and take none of its keys', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf()
+  const added = []
+  room.addKeys = (entries) => resolved(added.push(entries))
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  keys.meet(watch)
+  const other = channelOf(member, room)
+  await until(() => other.said.length > 0)
+  for (const cap of [
+    keyCapOf(crypto.randomBytes(32), member, member.isInitiator),
+    keyCapOf(keys.secret, member, !member.isInitiator)
+  ]) {
+    other.channel.messages[9].send({ cap })
+  }
+  other.channel.messages[9].send({
+    keys: [{ id: '001700000000000-0a0b0c0d', key: 'ab'.repeat(32) }]
+  })
+  keys.ask()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  t.alike(
+    other.said.map((m) => Object.keys(m)),
+    [['cap']],
+    'its own capability only: no identity and no request'
+  )
+  t.is(added.length, 0, 'and no key taken')
+})
+
+test('should meet its connections again when it has no channel to ask on', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf({ secure: undefined })
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  keys.meet(watch)
+  const other = channelOf(member, room)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  t.is(other.said.length, 0, 'no channel before it knows the room keeps history')
+  Object.assign(room, { data: { secure: false }, keepsHistory: true, asksKeys: true })
+  keys.ask()
+  await until(() => other.said.length > 0)
+  t.ok(typeof other.said[0].cap === 'string', 'met again once it asks')
+})
+
 test('should ask for no key in a secure room, nor in one not known yet, and take none there', async (t) => {
   for (const secure of [true, undefined]) {
     const [watch, member] = await connected(t)
@@ -81,6 +191,9 @@ function roomOf(data = { secure: false }) {
     encryptionKey: crypto.randomBytes(32),
     discoveryKey: crypto.randomBytes(32),
     data,
+    keepsHistory: data.secure === false,
+    asksKeys: data.secure === false,
+    _failed() {},
     signer: { identity: crypto.randomBytes(32) },
     _sign: () => crypto.randomBytes(64),
     closing: false,
