@@ -506,6 +506,22 @@ test('should write nothing before the room’s history is read whole, and nothin
   t.ok(at >= released, 'its time taken once the history is read')
 })
 
+test('should read the history again when a peer comes in the time a write waits', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  const room = roomOf(storeOf(core))
+  room._mayWrite = () => {
+    throw new Error('past the gate')
+  }
+  room._follow(core.key, crypto.randomBytes(32), 0)
+  const reads = [false, true]
+  room._scan = () => {
+    const whole = reads.shift()
+    if (!whole) core.peers = [{}] // a peer comes after the first reading gave up
+    return Promise.resolve(whole)
+  }
+  await t.exception(room.send('Hello'), /past the gate/, 'written once that peer had it read')
+})
+
 test('should refuse a write when a block doesn’t come or no peer has a writer', async (t) => {
   for (const peers of [[{}], []]) {
     const core = lateCore(2, { late: Infinity })
@@ -517,7 +533,8 @@ test('should refuse a write when a block doesn’t come or no peer has a writer'
     }
     room._follow(core.key, crypto.randomBytes(32), 0)
     const sent = room.send('Hello')
-    if (peers.length === 0) setTimeout(() => core.emit('peer-add'), 10)
+    // the peer that comes has no block to give either
+    if (peers.length === 0) setTimeout(() => core.emit('peer-add', (core.peers = [{}])), 10)
     await t.exception(sent, /still reading this room/, peers.length + ' peers')
     t.absent(room.whole, 'and its history isn’t taken as read')
   }
