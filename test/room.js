@@ -514,20 +514,16 @@ test('should write nothing before the room’s history is read whole, and nothin
       const room = roomOf(null)
       let read = null
       room.scanning = new Promise((resolve) => (read = resolve))
-      let passed = null
-      room._mayWrite = () => {
-        passed = Date.now()
-        throw new Error('past the gate')
-      }
+      const gate = gated(room)
       const written = write(room)
       await new Promise((resolve) => setTimeout(resolve, 20))
-      t.is(passed, null, name + ' waits while the history is read')
+      t.is(gate.passed, null, name + ' waits while the history is read')
       read(whole)
       if (whole) {
         await t.exception(written, /past the gate/, name + ' once it is')
       } else {
         await t.exception(written, /still reading this room/, name + ' refused with some unread')
-        t.is(passed, null)
+        t.is(gate.passed, null)
       }
     }
   }
@@ -551,9 +547,7 @@ test('should write nothing before the room’s history is read whole, and nothin
 test('should read the history again when a peer comes in the time a write waits', async (t) => {
   const core = lateCore(2, { late: 0 })
   const room = roomOf(storeOf(core))
-  room._mayWrite = () => {
-    throw new Error('past the gate')
-  }
+  gated(room)
   room._follow(core.key, crypto.randomBytes(32), 0)
   const reads = [false, true]
   room._scan = () => {
@@ -570,9 +564,7 @@ test('should refuse a write when a block doesn’t come or no peer has a writer'
     core.peers = peers
     core.update = resolved
     const room = roomOf(storeOf(core))
-    room._mayWrite = () => {
-      throw new Error('past the gate')
-    }
+    gated(room)
     room._follow(core.key, crypto.randomBytes(32), 0)
     const sent = room.send('Hello')
     // the peer that comes has no block to give either
@@ -627,6 +619,22 @@ test('should take a writer as read only once a peer confirmed its length', async
     }, 10)
     t.is(await room._scan(), whole, JSON.stringify({ peers, upgraded }))
     t.is(room.whole, whole)
+  }
+})
+
+test('should tell a removed or muted person at once, before the history is read', async (t) => {
+  for (const [standing, error] of [
+    ['removed', /no longer in this room/],
+    ['muted', /muted in this room/]
+  ]) {
+    const room = roomOf(null)
+    room.scanning = new Promise(noop)
+    Object.defineProperty(room, 'standing', { value: standing })
+    for (const write of [() => room.send('Hello'), () => room.react('one', '👍', true)]) {
+      const started = Date.now()
+      await t.exception(write(), error, standing)
+      t.ok(Date.now() - started < 1000, 'at once')
+    }
   }
 })
 
@@ -714,6 +722,18 @@ function dataOf() {
 function roomOf(store, save = resolved) {
   const device = crypto.keyPair()
   return new Room(store, dataOf(), { device, lineage: null, identity: device.publicKey }, save)
+}
+
+// the standing checked again once the history is read throws: the check before lets the write in
+function gated(room) {
+  const gate = { passed: null }
+  let checks = 0
+  room._mayWrite = () => {
+    if (checks++ === 0) return
+    gate.passed = Date.now()
+    throw new Error('past the gate')
+  }
+  return gate
 }
 
 function storeOf(core) {
