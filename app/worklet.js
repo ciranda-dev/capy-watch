@@ -5,15 +5,18 @@ const { serve } = require('./rpc')
 
 const [storage, relay, blindPeers = '', keep] = Bare.argv
 
+// bare-kit aborts the app on an uncaught error: said to the app instead
+Bare.on('uncaughtException', (err) => report(err))
+Bare.on('unhandledRejection', (err) => report(err))
+
+// never index.js's storage/store: a store in the App Group gets a suspended watch killed
+if (!keep) throw new Error('The worklet has no folder out of the App Group for its store')
+
 const rpc = serve(
   Bare.IPC,
   () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers), keep }),
   { push }
 )
-
-// bare-kit aborts the app on an uncaught error: said to the app instead
-Bare.on('uncaughtException', (err) => report(err))
-Bare.on('unhandledRejection', (err) => report(err))
 
 function report(err) {
   Bare.IPC.write(
