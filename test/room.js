@@ -442,6 +442,27 @@ test('should refuse a write at once, never loop, when a reading ends with nothin
   t.ok(Date.now() - started < 1000, 'refused at once, the worklet free')
 })
 
+test('should read again a writer taken as read for having no peer, once a peer comes during the reading', async (t) => {
+  const alone = lateCore(1, { late: 0 })
+  const other = lateCore(1, { late: 0 })
+  const cores = [alone, other]
+  const room = roomOf({
+    get: ({ key } = {}) => cores.find((c) => key && b4a.equals(key, c.key)) ?? alone
+  })
+  const a = room._follow(alone.key, crypto.randomBytes(32), 0)
+  const b = room._follow(other.key, crypto.randomBytes(32), 0)
+  const reads = []
+  room._scanFrom = (w) => {
+    reads.push(w)
+    if (w === a) w.alone = alone.peers.length === 0
+    else alone.peers = [{}] // a peer for the other writer comes while this one is read
+    return Promise.resolve(w.core.length)
+  }
+  t.ok(await room._scanAll())
+  t.is(reads.filter((w) => w === a).length, 2, 'read again once it has a peer')
+  t.is(reads.filter((w) => w === b).length, 1)
+})
+
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
   const store = new Corestore(await t.tmp())
   t.teardown(() => store.close())
