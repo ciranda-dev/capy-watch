@@ -4,10 +4,11 @@ import UserNotifications
 import os
 
 // nothing of a push or a text is logged
-// the system calls it on any thread: the content and its handler are behind the lock
+// the system calls it on any thread: the worklet, the content and its handler are behind the lock
 final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
   private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp.notification", category: "push")
   private let lock = NSLock()
+  private var worklet: Worklet?
   private var content: UNMutableNotificationContent?
   private var handler: ((UNNotificationContent) -> Void)?
 
@@ -52,6 +53,12 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
     guard let folder = Storage.folder else { return nil }
     do {
       let worklet = try Worklet()
+      // none started once the push is finished: nothing would terminate it
+      guard lock.withLock({ () -> Bool in
+        guard handler != nil else { return false }
+        self.worklet = worklet
+        return true
+      }) else { return nil }
       let ipc = try IPC(worklet: worklet)
       try worklet.start(bundle, arguments: [folder.path])
       try await ipc.write(Data((payload + "\n").utf8))
@@ -60,7 +67,6 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         reply.append(chunk)
         if reply.last == 0x0A { break }
       }
-      worklet.terminate()
       return try JSONDecoder().decode(Opened?.self, from: reply)
     } catch let error as DecodingError {
       log.error("the worklet's reply didn't decode: \(String(describing: error), privacy: .public)")
@@ -73,12 +79,16 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
 
   // once, by the first of the push opened and the time running out
   private func finish(_ opened: Opened?) {
-    let pending = lock.withLock { () -> (UNMutableNotificationContent, (UNNotificationContent) -> Void)? in
+    let pending = lock.withLock { () -> (UNMutableNotificationContent, (UNNotificationContent) -> Void, Worklet?)? in
       guard let handler, let content else { return nil }
-      self.handler = nil
-      return (content, handler)
+      defer {
+        self.handler = nil
+        self.worklet = nil
+      }
+      return (content, handler, worklet)
     }
-    guard let (content, handler) = pending else { return }
+    guard let (content, handler, worklet) = pending else { return }
+    worklet?.terminate()
     if let opened {
       if let room = opened.room { content.title = room }
       if let failed = opened.orgError { log.error("the organizations' map: \(failed, privacy: .public)") }
