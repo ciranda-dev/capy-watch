@@ -56,7 +56,12 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
     ])
     // async: a completion handler made on the main actor traps when the system calls it off the main thread
     Task {
-      _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .provisional])
+      do {
+        let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .provisional])
+        if !granted { log.notice("notifications aren't allowed") }
+      } catch {
+        log.error("notifications weren't authorized: \(error.localizedDescription, privacy: .public)")
+      }
       WKApplication.shared().registerForRemoteNotifications()
     }
   }
