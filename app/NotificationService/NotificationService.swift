@@ -53,14 +53,14 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
     guard let folder = Storage.folder else { return nil }
     do {
       let worklet = try Worklet()
-      // none started once the push is finished: nothing would terminate it
-      guard lock.withLock({ () -> Bool in
+      let ipc = try IPC(worklet: worklet)
+      // started under the lock: none once the push is finished, as nothing would terminate it
+      guard try lock.withLock({ () throws -> Bool in
         guard handler != nil else { return false }
         self.worklet = worklet
+        try worklet.start(bundle, arguments: [folder.path])
         return true
       }) else { return nil }
-      let ipc = try IPC(worklet: worklet)
-      try worklet.start(bundle, arguments: [folder.path])
       try await ipc.write(Data((payload + "\n").utf8))
       var reply = Data()
       for await chunk in ipc {
