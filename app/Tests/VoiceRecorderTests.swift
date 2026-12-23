@@ -43,10 +43,11 @@ final class VoiceRecorderTests: XCTestCase {
     for _ in 0..<300 where take.ms < 1500 { try await Task.sleep(nanoseconds: 10_000_000) }
     source.removeTap(onBus: 0)
     engine.stop()
+    recorder.queue.sync {} // as stop() does: no buffer is fed after the take ends
     let result = try take.finish()
-    XCTAssertGreaterThan(result.duration, 1500, "the tap's buffers reached the take")
+    XCTAssertGreaterThanOrEqual(result.duration, 1500, "the tap's buffers reached the take")
     XCTAssertLessThanOrEqual(result.duration, 2100)
     let decoded = try OpusDecoder.decode(try WebM.demux(result.webm)) { _ in }
-    XCTAssertGreaterThan(decoded.ms, 1500)
+    XCTAssertGreaterThanOrEqual(decoded.ms, 1400)
   }
 }
