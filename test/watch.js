@@ -217,6 +217,34 @@ test(
   }
 )
 
+test(
+  'should show a page before the whole history is read, then say what that reading found',
+  SLOW,
+  async (t) => {
+    const { ana, bruno, roomId, watch, storage } = await linked(t)
+    t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
+    const picture = fixture('room.webp')
+    await ana.account.roomSettings.setRoomPhoto(roomId, picture)
+    for (let i = 0; i < 200; i++) {
+      await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() })
+    }
+    await until(() => synced(ana), 'Ana on the blind peer')
+    const room = [...watch.rooms.values()][0]
+    let changes = 0
+    room.on('changed', () => changes++)
+
+    const page = await room.page({ limit: 1 })
+    t.is(page.length, 1, 'the newest message')
+    t.ok(room.scanning, 'the history before it is still being read')
+    await until(() => !room.scanning, 'the whole history read')
+    t.alike(room.photo, picture, 'the picture, from the history')
+    t.ok(changes > 0, 'said as a change, so the app lists the room again')
+    const kept = JSON.parse(fs.readFileSync(path.join(storage, 'watch.json'), 'utf8')).rooms[0]
+    const anaWriter = b4a.toString(ana.account._room(roomId).base.local.key, 'hex')
+    t.ok(kept.scanned[anaWriter] > 200, 'where the reading got to, kept')
+  }
+)
+
 test('should stop a link that is cancelled', SLOW, async (t) => {
   const root = await t.tmp()
   const net = await startNet(root)
