@@ -159,12 +159,14 @@ async function headsAt(room, index) {
 
 test('should take a key a member gives only if it opens its own message', async (t) => {
   const room = roomOf(null)
+  room.data.secure = false
   const kept = []
   room.givenLog = { append: (data) => resolved(kept.push(JSON.parse(b4a.toString(data)))) }
   const id = '001700000000000-0a0b0c0d'
   const secret = newSecret()
   const box = seal({ text: 'Before the link' }, secret, room._aad(id))
-  const message = { id, info: {}, box, locked: true, text: null }
+  const author = b4a.toString(crypto.randomBytes(32), 'hex')
+  const message = { id, author, info: {}, box, locked: true, text: null }
   room.messages.set(id, message)
   await room.addKeys([
     { id, secret: newSecret() },
@@ -174,8 +176,165 @@ test('should take a key a member gives only if it opens its own message', async 
   t.is(kept.length, 0, 'and nothing kept')
   await room.addKeys([{ id, secret }])
   t.is(message.text, 'Before the link')
-  t.alike(kept, [[[id, b4a.toString(secret, 'hex')]]], 'kept for the next start')
+  t.alike(kept, [[[id, b4a.toString(secret, 'hex'), author]]], 'kept for the next start')
 })
+
+test('should take no key for a message hidden, and drop one whose message is deleted since', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  const [first, second] = [lockedIn(room, 0), lockedIn(room, 1)]
+  room.hidden = (message) => message === first.message
+  await room.addKeys([first, second])
+  t.ok(first.message.locked, 'none for a message hidden')
+  t.absent(second.message.locked)
+  room.hidden = () => false
+  await room.addKeys([first])
+  room.records.deleted = (message) => message.id === first.id
+  room.dirty = true
+  await room._keep()
+  t.alike([...room.given.keys()], [second.id], 'the deleted one dropped')
+  await room.close()
+
+  const again = new Room(store, data, signer, resolved)
+  await again.open()
+  t.alike([...again.given.keys()], [second.id], 'and gone from its log')
+  Object.defineProperty(again, 'standing', { value: 'removed' })
+  again.dirty = true
+  await again._keep()
+  t.is(again.given.size, 0, 'every one, once out of the room')
+  t.is(again.givenLog.length, 0)
+  await again.close()
+})
+
+test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  const given = lockedIn(room, 0)
+  await room.givenLog.append(b4a.from('not json'))
+  await room.addKeys([given])
+  await room.close()
+  await t.execution(
+    room.addKeys([lockedIn(room, 1)]),
+    'a key that comes once it closed is no error'
+  )
+  const again = new Room(store, data, signer, resolved)
+  await again.open()
+  t.teardown(() => again.close())
+  t.alike([...again.given.keys()], [given.id], 'the blocks it reads')
+})
+
+test('should keep records in the log before the place past them, and save none still unsaved', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  const room = roomOf(storeOf(core))
+  const appended = []
+  let release = null
+  const saved = []
+  room.save = () => resolved(saved.push(room.unsaved.length))
+  room.log = {
+    append: (data) => {
+      appended.push({
+        records: JSON.parse(b4a.toString(data)).length,
+        scanned: { ...room.data.scanned }
+      })
+      return release ? resolved() : new Promise((resolve) => (release = resolve))
+    }
+  }
+  room.unsaved.push(['@capy/set-pin', 'a', ''])
+  room.dirty = true
+  const kept = room._keep()
+  await until(() => release)
+  room.unsaved.push(['@capy/set-pin', 'b', ''])
+  release()
+  await kept
+  t.alike(saved, [0], 'a record taken as the log was written is saved before watch.json')
+
+  room.data.scanned = {}
+  const w = room._follow(core.key, crypto.randomBytes(32), 0)
+  w.own = true
+  room._blocks = () => resolved().then(() => [{}, {}])
+  room._take = () => room.unsaved.push(['@capy/set-pin', 'c', ''])
+  appended.length = 0
+  await room._scan()
+  t.alike(appended[0].scanned, {}, 'in the log before the place past them moves')
+  t.is(room.data.scanned[b4a.toString(w.key, 'hex')], 2)
+})
+
+test('should wrap no key before the room’s history is read whole', async (t) => {
+  const room = roomOf(null)
+  let read = null
+  room.scanning = new Promise((resolve) => (read = resolve))
+  let wrapped = false
+  room._copies = () => {
+    wrapped = true
+    throw new Error('wrapped')
+  }
+  const sent = room.send('Hello')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  t.absent(wrapped, 'not while the history is read')
+  read()
+  await t.exception(sent, /wrapped/)
+  t.ok(wrapped, 'once it is')
+})
+
+test('should ask for keys again for a locked message it tails', async (t) => {
+  const core = lateCore(1, { late: 0 })
+  const room = roomOf(storeOf(core))
+  let asks = 0
+  room.asker = { ask: () => asks++ }
+  room._take = () => ({ id: 'one', locked: true })
+  room.hidden = () => false
+  room._open = resolved
+  room._openEdit = resolved
+  const w = room._follow(core.key, crypto.randomBytes(32), 0)
+  core.emit('append')
+  await until(() => w.read === core.length)
+  await until(() => asks > 0)
+  t.is(asks, 1)
+})
+
+test('should ask for no key and take none in a secure room, nor before it knows the room isn’t one', async (t) => {
+  for (const [info, secure] of [
+    [{ secure: true }, true],
+    [{ ephemeral: true }, true],
+    [{}, false]
+  ]) {
+    const core = lateCore(2, { late: 0 })
+    const room = roomOf(storeOf(core))
+    room.key = core.key
+    room.hex = b4a.toString(core.key, 'hex')
+    room.givenLog = { append: resolved }
+    const w = room._follow(core.key, crypto.randomBytes(32), 0)
+    w.own = true
+    const given = lockedIn(room, 0)
+    await room.addKeys([given])
+    t.ok(given.message.locked, 'none before it knows')
+    room._blocks = () => resolved().then(() => [null, { name: '@capy/add-room', value: { info } }])
+    await room._created()
+    t.is(room.data.secure, secure, JSON.stringify(info))
+    await room.addKeys([given])
+    t.is(given.message.locked, secure, secure ? 'none in a secure room' : 'taken in any other')
+  }
+})
+
+function lockedIn(room, n) {
+  const id = '00170000000000' + n + '-0a0b0c0d'
+  const secret = newSecret()
+  const box = seal({ text: 'Before ' + n }, secret, room._aad(id))
+  const author = b4a.toString(crypto.randomBytes(32), 'hex')
+  const message = { id, author, info: {}, box, locked: true, text: null }
+  room.messages.set(id, message)
+  return { id, secret, message }
+}
 
 function dataOf() {
   return {

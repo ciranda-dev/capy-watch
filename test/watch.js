@@ -346,6 +346,34 @@ test(
   }
 )
 
+test('should say no error of the readings an erase cuts short, in two rooms', SLOW, async (t) => {
+  const before = async ({ ana, bruno, roomId }) => {
+    const later = await bruno.account.addRoom('Later', { at: Date.now() })
+    for (const [person, id] of [
+      [ana, roomId],
+      [bruno, later]
+    ]) {
+      for (let i = 0; i < 200; i++) {
+        await person.account.addMessage(id, 'Hi ' + i, { at: Date.now() })
+      }
+      await until(() => synced(person), 'on the blind peer')
+    }
+  }
+  const { ana, bruno, watch } = await linked(t, { before })
+  t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+  const rooms = [...watch.rooms.values()]
+  t.is(rooms.length, 2)
+  const errors = []
+  for (const room of rooms) room.on('error', (err) => errors.push(err))
+  await Promise.all(rooms.map((room) => room.page({ limit: 1 })))
+  t.ok(
+    rooms.every((room) => room.scanning),
+    'both still reading their history'
+  )
+  await watch.erase()
+  t.alike(errors, [], 'no error')
+})
+
 function scannedIn(storage, writer) {
   const kept = JSON.parse(fs.readFileSync(path.join(storage, 'watch.json'), 'utf8'))
   return kept.rooms[0].scanned?.[writer] ?? 0

@@ -377,7 +377,8 @@ class Watch extends ReadyResource {
     clearInterval(this.rotating)
     if (this.linking) await this.linking.close()
     await this.joining // a room a link again is opening is closed with the rest
-    for (const room of this.rooms.values()) await room.close()
+    // together: a room still reading on would save to a closed watch and say it as an error
+    await Promise.all([...this.rooms.values()].map((room) => room.close()))
     const contacts = await this.contacts?.catch(noop)
     await contacts?.close()
     await this.saving // nothing written after an erase
