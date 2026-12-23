@@ -549,6 +549,28 @@ test('should read again a writer that grows while another is still read, with no
   t.is(b.scanned, 1)
 })
 
+test('should take a writer as read only once a peer confirmed its length', async (t) => {
+  const synced = { remoteSynced: true, remoteLength: 0 }
+  for (const [peers, upgraded, whole] of [
+    [[], false, false],
+    [[{ remoteSynced: false, remoteLength: 0 }], false, false],
+    [[synced], false, true],
+    [[{}], true, true]
+  ]) {
+    const core = lateCore(0, { late: 0 })
+    core.update = () => Promise.resolve(upgraded)
+    const room = roomOf(storeOf(core))
+    room.data.scanned = {}
+    room._follow(core.key, crypto.randomBytes(32), 0)
+    setTimeout(() => {
+      core.peers = peers
+      core.emit('peer-add')
+    }, 10)
+    t.is(await room._scan(), whole, JSON.stringify({ peers, upgraded }))
+    t.is(room.whole, whole)
+  }
+})
+
 test('should ask for keys again for a locked message it tails', async (t) => {
   const core = lateCore(1, { late: 0 })
   const room = roomOf(storeOf(core))
