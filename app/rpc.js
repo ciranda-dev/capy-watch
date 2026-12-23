@@ -18,7 +18,8 @@ function serve(stream, open, { push = null } = {}) {
   function start() {
     watch = open()
     ready = watch.ready().then(listen)
-    ready.catch((err) => emit('error', { message: err.message }))
+    // a store it can't move out of the App Group is the app's to log as a fault
+    ready.catch((err) => emit(err.code === 'STORE_UNMOVED' ? 'fault' : 'error', { message: err.message }))
   }
 
   function listen() {

@@ -719,6 +719,68 @@ test('should keep its store out of the shared folder, and move one kept there be
   t.absent(fs.existsSync(storage))
 })
 
+test('should refuse to start with a store it can’t move out of the shared folder, and leave it there', async (t) => {
+  const root = await t.tmp()
+  const storage = path.join(root, 'group', 'capy')
+  const options = { relay: 'http://127.0.0.1:1', fetch: () => new Promise(noop) }
+  const before = new Watch(storage, options)
+  await before.ready()
+  const core = before.store.get({ name: 'kept' })
+  await core.append(b4a.from('hello'))
+  const key = core.key
+  await before.close()
+
+  const own = path.join(root, 'own')
+  await fs.promises.writeFile(own, 'in the way') // so its folder can't be made
+  const keep = path.join(own, 'capy', 'store')
+  const stuck = new Watch(storage, { ...options, keep })
+  await t.exception(stuck.ready(), /couldn’t move out of the App Group/)
+  t.is(stuck.store, null, 'no store opened in the shared folder')
+  t.ok(fs.existsSync(path.join(storage, 'store')), 'and it is left there to move later')
+
+  await fs.promises.rm(own)
+  const watch = new Watch(storage, { ...options, keep })
+  t.teardown(() => watch.close())
+  await watch.ready()
+  const again = watch.store.get({ name: 'kept' })
+  await again.ready()
+  t.alike(again.key, key, 'moved by a later start')
+  t.alike(await again.get(0), b4a.from('hello'))
+})
+
+test('should finish at its next start an erase a stop cut short, never linked with its store gone', async (t) => {
+  const root = await t.tmp()
+  const storage = path.join(root, 'group', 'capy')
+  const keep = path.join(root, 'own', 'capy', 'store')
+  const options = { relay: 'http://127.0.0.1:1', fetch: () => new Promise(noop), keep }
+  const watch = new Watch(storage, options)
+  await watch.ready()
+  await watch.store.get({ name: 'kept' }).append(b4a.from('hello'))
+  await fs.promises.writeFile(path.join(storage, 'watch.json'), '{"rooms":[]}')
+
+  const rm = fs.rmSync
+  fs.rmSync = (file, opts) => {
+    if (file === keep) throw new Error('stopped')
+    return rm(file, opts)
+  }
+  try {
+    await t.exception(watch.erase(), /stopped/)
+  } finally {
+    fs.rmSync = rm
+  }
+  t.absent(fs.existsSync(path.join(storage, 'watch.json')), 'the link gone before its store')
+  t.ok(fs.existsSync(keep), 'the store still there')
+
+  const again = new Watch(storage, options)
+  t.teardown(() => again.close())
+  await again.ready()
+  t.absent(again.linked)
+  const kept = again.store.get({ name: 'kept' })
+  await kept.ready()
+  t.is(kept.length, 0, 'the store erased at the next start')
+  t.absent(fs.existsSync(path.join(storage, 'erasing')), 'and the erase finished')
+})
+
 test('should write nothing back once erased', async (t) => {
   const { watch, storage } = await offline(t)
   watch.state = { rooms: [] }

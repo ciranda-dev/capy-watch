@@ -16,6 +16,7 @@ const state = require('./lib/state')
 
 const ROTATE_CHECK = 60 * 60 * 1000
 const HOLD_WAIT = 20 * 1000
+const ERASING = 'erasing'
 
 class Watch extends ReadyResource {
   constructor(
@@ -25,10 +26,18 @@ class Watch extends ReadyResource {
     super()
     this.members = members
     this.storage = storage
-    this.keep = moved(path.join(storage, 'store'), keep)
+    this.keep = keep
+    this.failed = null
+    try {
+      if (fs.existsSync(path.join(storage, ERASING))) erased(storage, keep) // one a stop cut short
+      this.failed = moved(path.join(storage, 'store'), keep)
+    } catch (err) {
+      this.failed = err
+    }
     this.file = path.join(storage, 'watch.json')
     this.gatewaysFile = path.join(storage, 'gateways.json')
-    this.store = new Corestore(this.keep)
+    // never opened in the App Group: it starts once a later start moves it
+    this.store = this.failed ? null : new Corestore(keep)
     this.relay = relay
     this.fetch = fetch
     this.blindPeers = blindPeers
@@ -41,8 +50,8 @@ class Watch extends ReadyResource {
     this.saving = Promise.resolve()
     this.placing = Promise.resolve()
     this.joining = Promise.resolve()
-    this.network = this._networkOf(relay, blindPeers)
-    this.networks = new Map([[keyOf(relay, blindPeers), this.network]])
+    this.network = this.store && this._networkOf(relay, blindPeers)
+    this.networks = new Map(this.store ? [[keyOf(relay, blindPeers), this.network]] : [])
     this.placed = new Map()
   }
 
@@ -136,6 +145,7 @@ class Watch extends ReadyResource {
 
   async _open() {
     try {
+      if (this.failed) throw this.failed
       await this.store.ready()
       await fs.promises.mkdir(this.storage, { recursive: true })
       const gateways = await state.read(this.gatewaysFile)
@@ -369,8 +379,7 @@ class Watch extends ReadyResource {
 
   async erase() {
     await this.close()
-    await fs.promises.rm(this.storage, { recursive: true, force: true })
-    await fs.promises.rm(this.keep, { recursive: true, force: true })
+    erased(this.storage, this.keep)
   }
 
   async _close() {
@@ -386,7 +395,7 @@ class Watch extends ReadyResource {
     await this.saving // nothing written after an erase
     await this.placing
     for (const network of this.networks.values()) await network.close()
-    await this.store.close()
+    await this.store?.close()
   }
 }
 
@@ -406,19 +415,29 @@ function phoneCode(code) {
   return { nameplate, secret: secret.toUpperCase() }
 }
 
+// the link first, so no start finds it linked with its store gone (that would fork its writers), and the mark last
+function erased(storage, keep) {
+  fs.mkdirSync(storage, { recursive: true })
+  fs.writeFileSync(path.join(storage, ERASING), '')
+  fs.rmSync(path.join(storage, 'watch.json'), { force: true })
+  fs.rmSync(keep, { recursive: true, force: true })
+  for (const name of fs.readdirSync(storage)) {
+    if (name !== ERASING) fs.rmSync(path.join(storage, name), { recursive: true, force: true })
+  }
+  fs.rmSync(storage, { recursive: true, force: true })
+}
+
 // iOS kills an app suspended with a lock in an App Group (0xdead10cc): a store kept there before moves out
 function moved(from, to) {
-  if (from === to || fs.existsSync(to)) return to
+  if (from === to || fs.existsSync(to) || !fs.existsSync(from)) return null
   try {
     fs.mkdirSync(path.dirname(to), { recursive: true })
     fs.renameSync(from, to)
+    return null
   } catch (err) {
-    if (err.code !== 'ENOENT') {
-      console.error('the store stays in the App Group: ' + err.code)
-      return from // its rooms' writers are in it
-    }
+    const message = 'The store couldn’t move out of the App Group: ' + err.code
+    return Object.assign(new Error(message), { code: 'STORE_UNMOVED' })
   }
-  return to
 }
 
 function keyOf(relay, blindPeers) {

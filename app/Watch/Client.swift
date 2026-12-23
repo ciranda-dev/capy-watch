@@ -473,6 +473,9 @@ final class Client {
         _ = await list()
         _ = await load(room)
       }
+    case "fault":
+      let message = (value as? [String: Any])?["message"] as? String ?? name
+      log.fault("worklet: \(message, privacy: .public)")
     default:
       let message = (value as? [String: Any])?["message"] as? String ?? name
       log.error("worklet: \(message, privacy: .public)")

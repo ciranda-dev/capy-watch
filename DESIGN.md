@@ -326,8 +326,11 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
   (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `linkAgain`, `cancelLink`, `rooms`, `orgs`, `contacts`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
-  `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
+  `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`), `error` and `fault` (a store
+  it can't move out of the App Group: it refuses to start and leaves the store there for a later start to move). Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.
+  An erase marks itself first, removes `watch.json` before the store (never linked with its store gone, which would fork
+  its writers), and a start that finds the mark finishes it.
 - **Swift** (`app/Watch`): the app's entry, the screens, the design and the components; `Bridge.swift` starts the
   worklet and passes its lines; `Client.swift` turns its replies and events into `AppModel`'s plain values and
   `AppModel`'s hooks into its methods. Native media: the microphone, Opus through AVAudioConverter in WebM
