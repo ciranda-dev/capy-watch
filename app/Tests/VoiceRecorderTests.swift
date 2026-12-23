@@ -43,11 +43,24 @@ final class VoiceRecorderTests: XCTestCase {
     source.removeTap(onBus: 0)
     engine.stop()
     recorder.drained() // as stop() does: no buffer is fed after the take ends
-    let result = try take.finish()
+    let result = try recorder.finished(take)
     XCTAssertGreaterThanOrEqual(result.duration, 1500, "the tap's buffers reached the take")
     XCTAssertLessThanOrEqual(result.duration, 2100)
     let decoded = try OpusDecoder.decode(try WebM.demux(result.webm)) { _ in }
     // all of the take but the encoder's priming, which the decoder drops
     XCTAssertGreaterThanOrEqual(decoded.ms, result.duration - VoiceMeta.duration(samples: Int(take.encoder.preSkip)) - 1)
+  }
+
+  func testATakeABufferWentMissingFromIsAFailedOne() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voice-test-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let buffer = AVAudioPCMBuffer(pcmFormat: voiceFormat, frameCapacity: 48000)!
+    buffer.frameLength = 48000
+    let take = try VoiceTake(folder: folder)
+    try take.add(buffer)
+    let recorder = VoiceRecorder()
+    recorder.broken.withLock { $0 = true } // as the tap does when a buffer doesn't resample
+    XCTAssertThrowsError(try recorder.finished(take), "never shown as a good recording")
   }
 }
