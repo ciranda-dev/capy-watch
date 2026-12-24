@@ -67,8 +67,8 @@ final class VoiceTake: Sendable {
     func finish() throws -> Result {
         try ended.withLockUnchecked { ended in
             ended = true
+            defer { try? handle.close() }
             keep(try encoder.finish())
-            try handle.close()
         }
         let data = try Data(contentsOf: folder.appendingPathComponent("packets.bin"))
         var all: [Data] = []
