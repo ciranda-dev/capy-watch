@@ -463,6 +463,21 @@ test('should read again a writer taken as read for having no peer, once a peer c
   t.is(reads.filter((w) => w === b).length, 1)
 })
 
+test(
+  'should end a reading whose peer never answers, so the next one starts fresh',
+  { timeout: 60000 },
+  async (t) => {
+    const core = lateCore(1, { late: 0 })
+    core.peers = [{ remoteSynced: false, remoteLength: 0 }]
+    core.update = () => new Promise(() => {}) // a half-open connection: never answers
+    const room = roomOf(storeOf(core))
+    room.data.scanned = {}
+    room._follow(core.key, crypto.randomBytes(32), 0)
+    t.is(await room._scan(), false, 'ended unconfirmed, not held for ever')
+    t.absent(room.scanning, 'so the next write starts its own')
+  }
+)
+
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
   const store = new Corestore(await t.tmp())
   t.teardown(() => store.close())
