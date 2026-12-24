@@ -3,6 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const { EventEmitter } = require('events')
 const b4a = require('b4a')
+const crypto = require('hypercore-crypto')
 const Watch = require('..')
 const { serve } = require('../app/rpc')
 const { topics } = require('../lib/push')
@@ -99,7 +100,16 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
 
   const { result: rooms } = await watch.call('rooms')
   t.alike(rooms, [
-    { id: roomId, name: 'Design', photo: null, standing: 'in', muted: false, members: 1, org: null }
+    {
+      id: roomId,
+      name: 'Design',
+      photo: null,
+      standing: 'in',
+      muted: false,
+      members: 1,
+      org: null,
+      pinned: null
+    }
   ])
   t.alike((await watch.call('orgs')).result, [], 'no organization before the iPhone’s map')
   t.alike(
@@ -113,19 +123,24 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   await ana.account.addMessage(roomId, 'After the link', { at: Date.now() })
   await until(() => synced(ana), 'Ana on the blind peer')
   const { result: page } = await watch.call('page', { room: roomId, limit: 10 })
+  t.absent(page.more, 'all of it in one page')
   t.alike(
-    page.map((m) => [m.text, m.locked, m.name, m.mine]),
+    page.messages.map((m) => [m.text, m.locked, m.name, m.mine]),
     [
       ['After the link', false, 'Ana', true],
-      [null, true, 'Ana', true]
+      ['Before the watch', false, 'Ana', true]
     ],
-    'what came before the watch has no copy for it'
+    'what came before the watch too, with the keys its link brought'
   )
 
   const text = 'Já vou 👋'
-  const request = { method: 'send', params: { room: roomId, text } }
+  const request = { method: 'send', params: { room: roomId, text, local: 'local-1' } }
   const { result: sent } = await watch.split(request, '👋')
   t.ok(sent.held, 'held by a blind peer')
+  const heard = watch.events.find((e) => e.event === 'message' && e.data.message.id === sent.id)
+  t.is(heard?.data.message.local, 'local-1', 'its record names the row the watch showed it as')
+  const { result: shown } = await watch.call('page', { room: roomId, limit: 10 })
+  t.is(shown.messages.find((m) => m.id === sent.id)?.local, 'local-1', 'and so does a page')
   t.alike((await watch.call('held', { room: roomId })).result, { held: true }, 'and says so after')
   await until(
     async () =>
@@ -141,8 +156,9 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   const voice = { room: roomId, webm: b4a.toString(webm, 'base64'), duration, waveform }
   const { result: spoken } = await watch.call('sendVoice', voice)
   const { result: newest } = await watch.call('page', { room: roomId, limit: 1 })
+  t.ok(newest.more, 'older messages than the page')
   const whole = { duration, waveform, bytes: webm.byteLength, state: 'ready' }
-  t.alike(newest[0].voice, whole, 'its voice message, whole')
+  t.alike(newest.messages[0].voice, whole, 'its voice message, whole')
   const { result: played } = await watch.call('voice', { room: roomId, message: spoken.id })
   t.is(played.data, voice.webm, 'and its WebM, to play')
 
@@ -215,6 +231,106 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   t.alike(pushed.pop(), [net.relay, token, []], 'no topics once erased')
 })
 
+// the map as Capy on the iPhone builds it: each room by its discovery key, some before the watch has them
+test(
+  'should list each room with its organization from the iPhone’s map, a room linked later too',
+  SLOW,
+  async (t) => {
+    const root = await t.tmp()
+    const net = await startNet(root)
+    t.teardown(() => net.close(), { order: Infinity })
+    const acme = await startRelay(net)
+    t.teardown(() => acme.close())
+    const ana = await device(net, 'ana')
+    t.teardown(() => ana.close())
+    await ana.session.create({ name: 'Ana', look: 1 })
+    const ids = {}
+    for (const name of ['Design', 'Sales', 'Notes']) {
+      ids[name] = await ana.account.addRoom(name, { at: Date.now() })
+    }
+    const options = { relay: net.relay, fetch, blindPeers: [net.blindPeer], members: false }
+    const watch = app(t, () => new Watch(path.join(root, 'watch'), options))
+    const topic = (id) => b4a.toString(crypto.discoveryKey(ana.account._room(id).base.key), 'hex')
+    const mapOf = (acmeRooms) => ({
+      orgs: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          gateway: acme.relay,
+          blindPeers: [net.blindPeer],
+          rooms: acmeRooms.map((name) => topic(ids[name]))
+        }
+      ],
+      others: [{ id: 'beta', name: 'Beta Studio', rooms: [topic(ids.Sales)] }]
+    })
+    t.alike(
+      (await watch.call('setGateways', mapOf(['Design']))).result,
+      {},
+      'sent as the watch app is installed, before it is linked'
+    )
+    const { result: code } = await watch.call('startLink')
+    ana.session.on('watch-link', (view) => {
+      if (view.state === 'asking') ana.account.answerWatchLink(true)
+    })
+    ana.account.createWatchLink({ nameplate: code.nameplate, secret: code.secret })
+    await until(() => watch.events.some((e) => e.data?.state === 'linked'), 'linked')
+
+    const orgsOf = async () =>
+      Object.fromEntries((await watch.call('rooms')).result.map((room) => [room.name, room.org]))
+    const Acme = { id: 'acme', name: 'Acme', host: null }
+    const Beta = { id: 'beta', name: 'Beta Studio', host: null }
+    t.alike(
+      await orgsOf(),
+      { Design: Acme, Sales: Beta, Notes: null },
+      'each room with its organization'
+    )
+    t.alike(
+      (await watch.call('orgs')).result,
+      [
+        { id: 'acme', name: 'Acme' },
+        { id: 'beta', name: 'Beta Studio' }
+      ],
+      'its organizations'
+    )
+
+    ids.Launch = await ana.account.addRoom('Launch', { at: Date.now() })
+    t.alike(
+      (await watch.call('setGateways', mapOf(['Design', 'Launch']))).result,
+      {},
+      'a room Acme lists since'
+    )
+    t.alike(await orgsOf(), { Design: Acme, Sales: Beta, Notes: null }, 'not on the watch yet')
+    const again = { nameplate: '4821', secret: 'QK7M3X' }
+    ana.account.createWatchLink(again, { again: true })
+    t.alike(
+      (await watch.call('linkAgain', again)).result,
+      { joined: [ids.Launch], ended: 'linked' },
+      'linked again by its iPhone'
+    )
+    t.alike(
+      await orgsOf(),
+      { Design: Acme, Sales: Beta, Notes: null, Launch: Acme },
+      'the room made after the link, with its organization'
+    )
+    t.is(watch.server.watch.relayOf(ids.Launch), acme.relay, 'through its organization’s gateway')
+
+    const launch = ana.account._room(ids.Launch)
+    const writer = watch.server.watch.room(ids.Launch).writer.key
+    await until(() => launch.base.view.get('@capy/prekeys', { writer }), 'Ana takes its prekey')
+    await ana.account.renameRoom(ids.Launch, 'Launch team')
+    await ana.account.addMessage(ids.Launch, 'Launch day', { at: Date.now() })
+    await until(() => synced(ana), 'Ana on the blind peer')
+    const { result: page } = await watch.call('page', { room: ids.Launch, limit: 1 })
+    t.is(page.messages[0]?.text, 'Launch day', 'and read there')
+    t.absent(page.more, 'its only message')
+    t.alike(
+      page.messages.map((m) => m.kind),
+      ['text', 'line'],
+      'and the rename before it, though the page is full'
+    )
+  }
+)
+
 test('should say a request that isn’t an object is no request', async (t) => {
   const watch = { rooms: new Map(), linked: false, ready: resolved, close: resolved }
   const ipc = app(t, () => watch)
@@ -222,6 +338,33 @@ test('should say a request that isn’t an object is no request', async (t) => {
   await new Promise((resolve) => setTimeout(resolve, 10))
   t.is(ipc.events.pop()?.data.message, 'A request that isn’t an object')
   t.alike((await ipc.call('state')).result, { linked: false }, 'and answers the next')
+})
+
+test('should answer every call with the reason when it has no folder out of the App Group for its store', async (t) => {
+  const storage = await t.tmp()
+  const watch = app(t, () => new Watch(storage, { relay: 'http://127.0.0.1:1', fetch, keep: null }))
+  const reason = 'The worklet has no folder out of the App Group for its store'
+  t.is((await watch.call('state')).error, reason, 'answered, not left waiting')
+  t.is((await watch.call('erase')).error, reason, 'and an erase, which mends the rest, says so too')
+})
+
+test('should say a store it can’t move out of the App Group as a fault, and answer with it', async (t) => {
+  const storage = await t.tmp()
+  fs.mkdirSync(path.join(storage, 'store'))
+  fs.writeFileSync(path.join(storage, 'store', 'CORESTORE'), '')
+  const blocked = path.join(storage, 'not-a-folder')
+  fs.writeFileSync(blocked, '')
+  const keep = path.join(blocked, 'store')
+  const watch = app(t, () => new Watch(storage, { relay: 'http://127.0.0.1:1', fetch, keep }))
+  const { error, code } = await watch.call('state')
+  t.ok(error.startsWith('The store couldn’t move out of the App Group'), error)
+  t.is(code, 'STORE_UNMOVED', 'with its code, for the app to say what to do')
+  t.alike(
+    watch.events.map((e) => e.event),
+    ['fault'],
+    'a fault for the app to log, not an error'
+  )
+  t.ok(fs.existsSync(path.join(storage, 'store', 'CORESTORE')), 'and the store left where it was')
 })
 
 function resolved() {

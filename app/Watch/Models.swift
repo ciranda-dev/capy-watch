@@ -56,7 +56,6 @@ struct RoomRow: Identifiable, Hashable {
   var unread: Int = 0
   var pinned = false
   var muted = false
-  var hasOlder = false
   var standing: Standing = .member
 }
 
@@ -100,6 +99,7 @@ struct MessageRow: Identifiable, Hashable {
   var line: LineRow? = nil
   var reactions: [ReactionRow] = []
   var poll: PollRow? = nil
+  var local: String? = nil // the pending row this watch showed it as while it was sent
 }
 
 struct PollRow: Hashable {

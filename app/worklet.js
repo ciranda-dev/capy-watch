@@ -3,17 +3,18 @@ const { URLSession, URLRequest } = require('bare-foundation')
 const Watch = require('..')
 const { serve } = require('./rpc')
 
-const [storage, relay, blindPeers = ''] = Bare.argv
-
-const rpc = serve(
-  Bare.IPC,
-  () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers) }),
-  { push }
-)
+const [storage, relay, blindPeers = '', keep] = Bare.argv
 
 // bare-kit aborts the app on an uncaught error: said to the app instead
 Bare.on('uncaughtException', (err) => report(err))
 Bare.on('unhandledRejection', (err) => report(err))
+
+// never index.js's storage/store: a store in the App Group gets a suspended watch killed
+const rpc = serve(
+  Bare.IPC,
+  () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers), keep: keep || null }),
+  { push }
+)
 
 function report(err) {
   Bare.IPC.write(

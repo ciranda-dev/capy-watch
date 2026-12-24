@@ -15,6 +15,7 @@ extension Client {
     let pinned: Double?
     let poll: Poll?
     let line: Line?
+    let local: String?
   }
 
   struct Reaction: Decodable { let emoji: String; let count: Int; let mine: Bool }
@@ -45,6 +46,11 @@ extension Client {
     init(from decoder: Decoder) throws { result = Result { try T(from: decoder) } }
   }
 
+  struct Page: Decodable {
+    let messages: [Decoded<Message>]
+    let more: Bool
+  }
+
   // Each field on its own: one odd field doesn't hide the message
   struct Attachment: Decodable {
     let index: Int?
@@ -73,6 +79,7 @@ extension Client {
       name: m.name ?? String(localized: "Someone"), tag: "#" + m.tag, look: Self.look(m.author), status: m.status,
       statusEnds: m.clears.map { Date(timeIntervalSince1970: $0 / 1000) })
     var row = MessageRow(id: m.id, author: author, mine: m.mine, at: Date(timeIntervalSince1970: m.at / 1000), body: .locked)
+    row.local = m.local
     if let line = m.line {
       switch line.kind {
       case "renamed": row.line = .renamed(m.name, room: line.name ?? "")

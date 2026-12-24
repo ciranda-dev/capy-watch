@@ -31,6 +31,7 @@ struct RoomScreen: View {
   }
   @State private var focused = false // the reply was brought into view: the NEW MESSAGES line doesn't take it back
   @State private var shownAt = ContinuousClock.now // while the room opens, rows that come in keep it at its newest
+  @State private var atTop = false
 
   var body: some View {
     let p = theme.palette
@@ -41,16 +42,14 @@ struct RoomScreen: View {
           if messages.isEmpty {
             EmptyRoom(name: room.name).padding(.top, 10)
           }
-          if room.hasOlder {
-            Button(action: onOlder) {
-              Text("Older messages").font(Type.buttonSm).foregroundStyle(p.text2)
-                .frame(maxWidth: .infinity, minHeight: 30)
-            }
-            .buttonStyle(CapyButtonStyle(kind: .secondary))
-            .padding(.bottom, 4)
-          } else if updating && !messages.isEmpty {
+          if updating && !messages.isEmpty {
             UpdatingNote().padding(.bottom, 2)
           }
+          // under the note, so the note showing doesn't take the top out of sight and ask again
+          GeometryReader { geo in
+            Color.clear.onChange(of: geo.frame(in: .scrollView).minY >= -1, initial: true) { _, seen in atTop = seen }
+          }
+          .frame(height: 0)
           ForEach(Array(messages.enumerated()), id: \.element.id) { i, m in
             let prev = i > 0 ? messages[i - 1] : nil
             let next = i + 1 < messages.count ? messages[i + 1] : nil
@@ -135,6 +134,16 @@ struct RoomScreen: View {
         reader.scrollTo("composer", anchor: .bottom)
       }
       .onAppear { shownAt = .now }
+      // the top in sight asks for the page before it, and again each time one adds rows, back to the first message
+      .task(id: atTop ? messages.count : -1) {
+        // only a top that stays in sight: an opening room is in sight at its top until it is laid out at its newest
+        try? await Task.sleep(for: .milliseconds(300))
+        // and again while it stays there: a page that failed, or brought nothing yet, is asked again
+        while atTop, !Task.isCancelled {
+          onOlder()
+          try? await Task.sleep(for: .seconds(10))
+        }
+      }
       .task(id: focus?.id) {
         // watchOS opens its text input only on a tap: TextFieldLink has no way to open it from code
         if let focus {

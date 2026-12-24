@@ -18,7 +18,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1.2"
+    MARKETING_VERSION: "0.1.3"
     CURRENT_PROJECT_VERSION: "2"
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -47,6 +47,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp
         PRODUCT_NAME: CapyWatch
         SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Watch/Info.plist
@@ -61,6 +62,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/Frameworks
+      configs:
+        Debug:
+          INFOPLIST_FILE: Watch/Info-Debug.plist
     dependencies:
       - target: NotificationService
         embed: true
@@ -75,6 +79,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp.tests
         SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: CapyWatch
@@ -89,6 +95,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ciranda.capy.watchkitapp.notification
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Capy Notifications
         CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements

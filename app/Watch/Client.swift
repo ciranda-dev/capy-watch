@@ -10,12 +10,11 @@ final class Client {
 
   private static let relay = setting("relay", "CapyRelayURL")
   private static let blindPeers = setting("blindPeers", "CapyBlindPeers")
-  private static let page = 50
 
   private var started: Bridge?
   private weak var model: AppModel?
   private var rooms: [Room] = []
-  private var limits: [String: Int] = [:]
+  private var paging = Paging()
   private var changing: Set<String> = []
   private var code: LinkCode?
   private var expires = Date()
@@ -27,6 +26,7 @@ final class Client {
   private var stopped = false // the last worklet stopped: the next one is told the APNs token again
   private var restartedAt: ContinuousClock.Instant?
   private var answered = false
+  private var listing = false
   private var again: LinkCode?
   private var token: String?
   private var gateways: String?
@@ -40,8 +40,13 @@ final class Client {
 
   private var bridge: Bridge? {
     if started == nil, !Self.relay.isEmpty, let folder = Storage.folder {
+      // never the App Group's store instead: once moved out, a store there would fork this watch's writers
+      guard let store = Storage.store() else {
+        log.fault("the worklet didn't start: the store has no folder out of the App Group")
+        return nil
+      }
       do {
-        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers])
+        let bridge = try Bridge(arguments: [folder.path, Self.relay, Self.blindPeers, store.path])
         bridge.onEvent = { [weak self] name, data in self?.event(name, data) }
         bridge.onEnd = { [weak self, weak bridge] in
           if let self, self.started === bridge { self.ended() }
@@ -129,13 +134,19 @@ final class Client {
     let shown = model.phase
     Task {
       var state: State?
-      // the notification extension's worklet may hold the store a moment
+      var unmoved = false // the store couldn't move out of the App Group
+      // the extension never holds the store: this only starts again a worklet that didn't answer as it started
       for delay in [0, 1, 3] where state == nil && model.phase == shown {
         if delay > 0 {
           restart()
           try? await Task.sleep(for: .seconds(delay))
         }
-        state = await call("state")
+        do {
+          state = try await worklet().call("state", as: State.self)
+        } catch {
+          unmoved = (error as? Bridge.Failure)?.code == "STORE_UNMOVED"
+          log.error("state: \(error.localizedDescription, privacy: .public)")
+        }
       }
       if let state, shown == .linked || shown == .notLinked, state.linked != (shown == .linked) {
         log.error("watch.json and the worklet disagree on the link")
@@ -144,7 +155,7 @@ final class Client {
       let code = again
       again = nil // a code the first answer doesn't run is stale by the next
       if before.known(state?.linked, asked: shown) { answered = true }
-      model.phase = before.after(state?.linked, asked: shown)
+      model.phase = before.after(state?.linked, asked: shown, unmoved: unmoved)
       guard before == shown, let state else { return }
       if state.linked {
         await reload()
@@ -361,22 +372,19 @@ final class Client {
   }
 
   // false when no peer had the room (or the worklet failed): offline, not an empty room
-  private func load(_ room: String) async -> Bool {
-    let limit = limits[room, default: Self.page]
-    guard let page: [Decoded<Message>] = await call("page", ["room": room, "limit": limit]) else { return false }
-    // what apply refused since, or someone deleted, leaves the room: only what isn't sent yet stays besides the page
-    let before = model?.messages[room] ?? []
-    model?.messages[room] = before.filter { $0.send == .sending || $0.send == .failed }
-    for message in page {
+  private func load(_ room: String, limit: Int? = nil) async -> Bool {
+    let limit = limit ?? paging.limit(room)
+    guard let page: Page = await call("page", ["room": room, "limit": limit]) else { return false }
+    // a page shorter than one taken since may hold what changed after that one was read
+    guard paging.took(room, limit: limit, more: page.more) else { return await load(room) }
+    var read: [MessageRow] = []
+    for message in page.messages {
       switch message.result {
-      case .success(let message):
-        var row = row(message)
-        if before.contains(where: { $0.id == row.id && $0.send == .waiting }) { row.send = .waiting }
-        put(room, row)
+      case .success(let message): read.append(row(message))
       case .failure(let error): log.error("a message of a page didn't decode: \(String(describing: error), privacy: .public)")
       }
     }
-    model?.messages[room]?.sort { $0.at < $1.at }
+    model?.messages[room] = Self.rows(model?.messages[room] ?? [], read)
     showRooms()
     #if DEBUG
     // a simulator can't be tapped: `-openRoom 1` opens the room once its page is read
@@ -409,24 +417,22 @@ final class Client {
   }
 
   private func older(_ room: String) {
-    limits[room, default: Self.page] += Self.page
-    model?.updating = true
+    guard let limit = paging.older(room) else { return }
+    model?.loadingOlder.insert(room)
     Task {
-      if await load(room) == false { model?.connection = .gatewayUnreachable }
-      model?.updating = false
+      // asked by scrolling, not by the person: the top still in sight asks again
+      if await load(room, limit: limit) == false {
+        log.error("an older page didn't come: \(room, privacy: .private) at \(limit, privacy: .public)")
+      }
+      paging.ended(room)
+      model?.loadingOlder.remove(room)
     }
   }
 
   private func put(_ room: String, _ row: MessageRow) {
     guard let model else { return }
     var list = model.messages[room] ?? []
-    if let i = list.firstIndex(where: { $0.id == row.id }) {
-      var row = row
-      if list[i].send == .waiting { row.send = .waiting } // a page doesn't know if a blind peer has it
-      list[i] = row
-    } else {
-      list.append(row)
-    }
+    Self.place(row, in: &list)
     model.messages[room] = list
   }
 
@@ -439,10 +445,19 @@ final class Client {
         id: room.id, name: room.name, look: Self.look(room.id), org: room.org.map { OrgRow(id: $0.id, name: $0.name) },
         host: room.org?.host, photo: room.photo.flatMap { Data(base64Encoded: $0) },
         preview: last.map { Self.preview($0.body) } ?? .none,
-        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last { $0.line == nil }?.at, muted: room.muted,
-        standing: Self.standings[room.standing ?? ""] ?? .member)
+        previewBy: last.flatMap { $0.mine ? nil : $0.author.name }, at: list.last { $0.line == nil }?.at,
+        pinned: room.pinned != nil, muted: room.muted, standing: Self.standings[room.standing ?? ""] ?? .member)
     }
-    model.rooms = rows.isEmpty ? .empty : .rooms(rows.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) })
+    let pins = rooms.reduce(into: [String: Double]()) { $0[$1.id] = $1.pinned }
+    model.rooms = rows.isEmpty ? .empty : .rooms(Self.ordered(rows, pins: pins))
+  }
+
+  // the pinned ones first, the newest pin on top as on the phone, then the newest message first
+  nonisolated static func ordered(_ rows: [RoomRow], pins: [String: Double]) -> [RoomRow] {
+    rows.sorted {
+      let (a, b) = (pins[$0.id] ?? -1, pins[$1.id] ?? -1)
+      return a != b ? a > b : ($0.at ?? .distantPast) > ($1.at ?? .distantPast)
+    }
   }
 
   private func event(_ name: String, _ data: Data) {
@@ -456,6 +471,8 @@ final class Client {
         let heard = try JSONDecoder().decode(Heard.self, from: data)
         put(heard.room, row(heard.message))
         showRooms()
+        // the record of a send that failed is written all the same: it waits for a blind peer
+        if heard.message.mine { pollHeld() }
       } catch {
         log.error("a message event didn't decode: \(String(describing: error), privacy: .public)")
       }
@@ -468,6 +485,18 @@ final class Client {
         _ = await list()
         _ = await load(room)
       }
+    case "rooms":
+      // a pin or a mute from another device: the list again, and no room's page
+      guard !listing else { return }
+      listing = true
+      Task {
+        try? await Task.sleep(for: .milliseconds(300))
+        listing = false
+        _ = await list()
+      }
+    case "fault":
+      let message = (value as? [String: Any])?["message"] as? String ?? name
+      log.fault("worklet: \(message, privacy: .public)")
     default:
       let message = (value as? [String: Any])?["message"] as? String ?? name
       log.error("worklet: \(message, privacy: .public)")
@@ -490,19 +519,33 @@ final class Client {
   private func deliver(_ room: String, _ row: MessageRow) {
     guard case .text(let text) = row.body else { return }
     Task {
-      var sent = row
       do {
-        let result: Sent = try await busy { try await self.worklet().call("send", ["room": room, "text": text]) }
+        let result: Sent = try await busy {
+          try await self.worklet().call("send", ["room": room, "text": text, "local": row.id])
+        }
+        // its record may have come first and taken the pending row's place
         model?.messages[room]?.removeAll { $0.id == row.id }
+        var sent = row
         sent.id = result.id
         sent.send = result.held ? .sent : .waiting
+        if let i = model?.messages[room]?.firstIndex(where: { $0.id == result.id }) {
+          model?.messages[room]?[i].send = sent.send
+        } else {
+          model?.messages[room, default: []].append(sent)
+        }
+        // once its row says it waits, so the polling sees it
         if result.held { allHeld(room) }
         pollHeld()
       } catch {
         log.error("send: \(error.localizedDescription, privacy: .public)")
-        sent.send = .failed
+        if let i = model?.messages[room]?.firstIndex(where: { $0.id == row.id }) {
+          model?.messages[room]?[i].send = .failed
+        } else if let i = model?.messages[room]?.firstIndex(where: { $0.local == row.id }) {
+          // its record came while it was sent, so it was written: a blind peer may not have it yet
+          model?.messages[room]?[i].send = .waiting
+          pollHeld()
+        }
       }
-      put(room, sent)
       showRooms()
     }
   }
@@ -608,7 +651,7 @@ final class Client {
 
   private func erase() {
     rooms = []
-    limits = [:]
+    paging = Paging()
     model?.messages = [:]
     model?.orgs = []
     model?.rooms = .loading
@@ -715,7 +758,7 @@ final class Client {
   private struct State: Decodable { let linked: Bool }
   private struct Code: Decodable { let nameplate, secret, label: String; let expires: Double }
   private struct Org: Decodable { let id, name: String; let host: String? }
-  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org?; let photo, standing: String? }
+  private struct Room: Decodable { let id, name: String; let muted: Bool; let org: Org?; let photo, standing: String?; let pinned: Double? }
   private struct Contact: Decodable { let key, name: String; let status, room: String? }
   private struct Contacts: Decodable { let people: [Contact]; let requests: Int; let reached: Bool }
   private struct Joined: Decodable { let joined: [String]; let ended: String }
@@ -725,4 +768,75 @@ final class Client {
   private struct Heard: Decodable { let room: String; let message: Message }
 
   private static let me = Person(name: "", tag: "", look: 0)
+}
+
+extension Client {
+  // what a room shows once a page is read: what isn't sent yet, then the page; what apply refused since, or
+  // someone deleted, leaves it. Built once: a room read back to its first message holds thousands of rows
+  static func rows(_ before: [MessageRow], _ page: [MessageRow]) -> [MessageRow] {
+    let waiting = Set(before.filter { $0.send == .waiting }.map(\.id))
+    var list = before.filter { $0.send == .sending || $0.send == .failed }
+    var at = Dictionary(list.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+    for var row in page {
+      if waiting.contains(row.id) { row.send = .waiting }
+      if let i = at[row.id] ?? row.local.flatMap({ at[$0] }) {
+        replace(&list, i, row)
+        at[row.id] = i
+      } else {
+        at[row.id] = list.count
+        list.append(row)
+      }
+    }
+    return list.sorted { $0.at < $1.at }
+  }
+
+  // a row over the one of its id, or over the pending row this watch sent it from
+  static func place(_ row: MessageRow, in list: inout [MessageRow]) {
+    if let i = list.firstIndex(where: { $0.id == row.id }) ?? row.local.flatMap({ local in list.firstIndex { $0.id == local } }) {
+      replace(&list, i, row)
+    } else {
+      list.append(row)
+    }
+  }
+
+  // a page doesn't know if a blind peer has it, only its send says when one is sent, and the record of a send
+  // that failed was written all the same
+  private static func replace(_ list: inout [MessageRow], _ i: Int, _ row: MessageRow) {
+    var row = row
+    if list[i].send == .waiting || list[i].send == .sending {
+      row.send = list[i].send
+    } else if list[i].send == .failed, row.local == list[i].id {
+      row.send = .waiting
+    }
+    list[i] = row
+  }
+}
+
+extension Client {
+  // how much of each room is asked for: a page more each time its top comes into sight, while older messages are left
+  struct Paging {
+    static let page = 50
+    private var limits: [String: Int] = [:]
+    private var more: Set<String> = []
+    private var asking: Set<String> = []
+
+    func limit(_ room: String) -> Int { limits[room, default: Self.page] }
+
+    // the next page's limit, kept once that page comes; nil once the room's first message is shown, or while it is asked
+    mutating func older(_ room: String) -> Int? {
+      guard more.contains(room), !asking.contains(room) else { return nil }
+      asking.insert(room)
+      return limit(room) + Self.page
+    }
+
+    mutating func ended(_ room: String) { asking.remove(room) }
+
+    // false for a page shorter than one taken since, which shows instead
+    mutating func took(_ room: String, limit: Int, more: Bool) -> Bool {
+      guard limit >= self.limit(room) else { return false }
+      limits[room] = limit
+      if more { self.more.insert(room) } else { self.more.remove(room) }
+      return true
+    }
+  }
 }

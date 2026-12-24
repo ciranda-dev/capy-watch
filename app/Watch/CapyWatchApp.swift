@@ -19,7 +19,8 @@ struct CapyWatchApp: App {
         #endif
         .task {
           #if DEBUG
-          if Gallery.name != nil { return } // a gallery screenshot draws samples, nothing more
+          // a gallery screenshot draws samples, and a test run starts nothing
+          if Gallery.name != nil || hostsTests { return }
           #endif
           Client.shared.start(model)
         }
@@ -38,12 +39,17 @@ struct CapyWatchApp: App {
   }
 }
 
+#if DEBUG
+// XCTest runs the unit tests in this app and exit()s it at their end, which crashes a worklet still running
+private let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+#endif
+
 final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
   private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "notifications")
 
   func applicationDidFinishLaunching() {
     #if DEBUG
-    if Gallery.name != nil { return }
+    if Gallery.name != nil || hostsTests { return }
     #endif
     let center = UNUserNotificationCenter.current()
     center.delegate = self
@@ -54,8 +60,15 @@ final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCent
       UNNotificationCategory(identifier: "room_message", actions: [reply], intentIdentifiers: []),
       UNNotificationCategory(identifier: "reply_failed", actions: [], intentIdentifiers: []),
     ])
-    center.requestAuthorization(options: [.alert, .sound, .badge, .provisional]) { _, _ in
-      DispatchQueue.main.async { WKApplication.shared().registerForRemoteNotifications() }
+    // async: a completion handler made on the main actor traps when the system calls it off the main thread
+    Task {
+      do {
+        let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .provisional])
+        if !granted { log.notice("notifications aren't allowed") }
+      } catch {
+        log.error("notifications weren't authorized: \(error.localizedDescription, privacy: .public)")
+      }
+      WKApplication.shared().registerForRemoteNotifications()
     }
   }
 

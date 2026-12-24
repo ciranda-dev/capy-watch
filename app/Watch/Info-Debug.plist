@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Info.plist of a Debug build: the same as Info.plist, which a Release build has, and plain http
+	     to a relay on this computer. Change both. -->
+	<!-- Merged into the generated Info.plist (GENERATE_INFOPLIST_FILE with INFOPLIST_FILE): the
+	     fonts the app bundles (Design/Fonts, SIL OFL 1.1) and the languages it speaks -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>Figtree_400Regular.ttf</string>
+		<string>Figtree_500Medium.ttf</string>
+		<string>Figtree_600SemiBold.ttf</string>
+		<string>Figtree_700Bold.ttf</string>
+		<string>Figtree_800ExtraBold.ttf</string>
+		<string>JetBrainsMono_500Medium.ttf</string>
+		<string>JetBrainsMono_600SemiBold.ttf</string>
+		<string>NotoSansArabic_400Regular.ttf</string>
+		<string>NotoSansArabic_600SemiBold.ttf</string>
+		<string>NotoSansArabic_700Bold.ttf</string>
+	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>pt-BR</string>
+		<string>es</string>
+		<string>ar</string>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<!-- The relay and the blind peers of the gateway, from the build settings CAPY_RELAY_URL and
+	     CAPY_BLIND_PEERS; the App Group whose container holds watch.json, which the extension reads -->
+	<key>CapyRelayURL</key>
+	<string>$(CAPY_RELAY_URL)</string>
+	<key>CapyBlindPeers</key>
+	<string>$(CAPY_BLIND_PEERS)</string>
+	<key>CapyAppGroup</key>
+	<string>group.dev.ciranda.capywatch</string>
+	<!-- Plain http to a relay on this computer, for a Debug run in the simulator -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

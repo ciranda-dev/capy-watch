@@ -3,6 +3,7 @@ import AVFoundation
 import Foundation
 import Observation
 import WatchKit
+import os
 
 @MainActor
 @Observable
@@ -29,10 +30,11 @@ final class VoiceRecorder {
   static let warnFromMs = VoiceRules.watchMaxMs - 10_000
 
   private var folder: URL?
-  private var recording: VoiceTake?
+  private(set) var recording: VoiceTake?
   private var engine: AVAudioEngine?
   private var feeder: Task<Void, Never>?
   private let queue = DispatchQueue(label: "dev.ciranda.capy.watchkitapp.voice")
+  nonisolated private static let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "voice")
   private var observers: [NSObjectProtocol] = []
   private var warned = false
   private var reviewPlayer: AVAudioPlayer?
@@ -54,10 +56,8 @@ final class VoiceRecorder {
       phase = .denied
     default:
       phase = .asking
-      AVAudioApplication.requestRecordPermission { granted in
-        Task { @MainActor in
-          if granted { self.begin(fixture: nil) } else { self.phase = .denied }
-        }
+      Task {
+        if await AVAudioApplication.requestRecordPermission() { begin(fixture: nil) } else { phase = .denied }
       }
     }
   }
@@ -99,15 +99,7 @@ final class VoiceRecorder {
     try session.setCategory(.playAndRecord, mode: .default, policy: .default, options: [])
     try session.setActive(true)
     let engine = AVAudioEngine()
-    let input = engine.inputNode
-    let format = input.outputFormat(forBus: 0)
-    guard format.channelCount > 0, format.sampleRate > 0 else { throw VoiceCodecError.noCodec }
-    let resampler = try MonoResampler(from: format)
-    let queue = self.queue
-    input.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
-      guard let mono = try? resampler.convert(buffer) else { return }
-      queue.async { [weak self] in self?.feed(mono, into: take) }
-    }
+    try listen(to: engine.inputNode, into: take)
     engine.prepare()
     try engine.start()
     self.engine = engine
@@ -119,6 +111,41 @@ final class VoiceRecorder {
       NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
         Task { @MainActor in self?.stop() }
       })
+  }
+
+  // nonisolated: the tap runs on the audio thread, where a closure made on the main actor traps
+  nonisolated func listen(to node: AVAudioNode, into take: VoiceTake) throws {
+    let format = node.outputFormat(forBus: 0)
+    guard format.channelCount > 0, format.sampleRate > 0 else { throw VoiceCodecError.noCodec }
+    let resampler = try MonoResampler(from: format)
+    let queue = self.queue
+    node.installTap(onBus: 0, bufferSize: 4800, format: format) { [weak self] buffer, _ in
+      do {
+        let mono = try resampler.convert(buffer)
+        queue.async { [weak self] in self?.feed(mono, into: take) }
+      } catch {
+        guard take.lose() else { return }
+        Self.log.error("the microphone's buffers don't resample: \(error.localizedDescription, privacy: .public)")
+        Task { @MainActor in self?.ended(take) }
+      }
+    }
+  }
+
+  // a take that lost a buffer can only fail: ended at once, not when the person stops it
+  private func ended(_ take: VoiceTake) {
+    if phase == .recording, recording === take { stop() }
+  }
+
+  // a take a buffer went missing from is a failed one, never shown as fine
+  func finished(_ take: VoiceTake) throws -> VoiceTake.Result {
+    let result = try take.finish()
+    if take.broken { throw VoiceCodecError.encodeFailed }
+    return result
+  }
+
+  // no buffer the tap gave is still to be fed
+  func drained() {
+    queue.sync {}
   }
 
   private func feedFixture(_ url: URL, into take: VoiceTake) {
@@ -137,12 +164,17 @@ final class VoiceRecorder {
 
   /// On the recording queue: the samples to the encoder, the levels and the time to the screen.
   nonisolated private func feed(_ buffer: AVAudioPCMBuffer, into take: VoiceTake) {
-    guard (try? take.add(buffer)) != nil else { return }
+    do {
+      try take.add(buffer)
+    } catch {
+      if take.lose() { Self.log.error("a buffer didn't encode: \(error.localizedDescription, privacy: .public)") }
+    }
     let ms = take.ms
     let level = take.meter.level
     let full = take.full
     Task { @MainActor in
       guard self.phase == .recording, self.recording === take else { return }
+      if take.broken { return self.ended(take) }
       self.elapsed = ms
       self.levels.append(level)
       if self.levels.count > 24 { self.levels.removeFirst(self.levels.count - 24) }
@@ -161,10 +193,10 @@ final class VoiceRecorder {
   func stop() {
     guard phase == .recording, let take = recording else { return }
     stopCapture()
-    queue.sync {}
+    drained()
     WKInterfaceDevice.current().play(.stop)
     do {
-      let result = try take.finish()
+      let result = try finished(take)
       recording = nil
       guard result.duration >= VoiceRules.minMs else {
         abandon()
@@ -175,6 +207,7 @@ final class VoiceRecorder {
       elapsed = result.duration
       phase = .review
     } catch {
+      Self.log.error("the take didn't finish: \(error.localizedDescription, privacy: .public)")
       abandon()
       phase = .failed
     }

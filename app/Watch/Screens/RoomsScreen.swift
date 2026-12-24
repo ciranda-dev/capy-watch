@@ -173,15 +173,17 @@ struct RoomRowView: View {
     .accessibilityLabel(accessibility)
   }
 
-  private var accessibility: Text {
+  private var accessibility: Text { Text(verbatim: Self.spoken(row)) }
+
+  static func spoken(_ row: RoomRow) -> String {
     var s = row.name
     if let org = row.org {
       s += ", " + (row.host.map { String(localized: "Room of \($0), shared with \(org.name)") } ?? org.name)
     }
-    if row.unread > 0 { s += ", \(row.unread) unread" }
-    if row.pinned { s += ", pinned" }
-    if row.muted { s += ", muted" }
-    return Text(verbatim: s)
+    if row.unread > 0 { s += ", " + String(localized: "\(row.unread) unread") }
+    if row.pinned { s += ", " + String(localized: "pinned") }
+    if row.muted { s += ", " + String(localized: "muted") }
+    return s
   }
 }
 

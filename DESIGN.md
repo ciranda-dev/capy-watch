@@ -46,6 +46,7 @@ room joined after the link reaches the watch once both are in reach. It also sen
 | `lib/gateways.js`    | capy-watch                         | the iPhone's map, checked whole: each organization's gateway, name and rooms                               |
 | `lib/link.js`        | capy-watch                         | the watch's side of the link (capy-worker's `watchlink.js` is the words device's)                          |
 | `lib/room.js`        | capy-watch                         | a room: its writers read and checked, messages and voice messages opened, texts and voice messages written |
+| `lib/keys.js`        | capy-watch                         | the keys a page can't open, asked of the members' devices online on the room's presence channel            |
 | `lib/contacts.js`    | capy-watch                         | the account's contacts, contact requests and direct rooms, read from its devices' writers                  |
 | `watchchannel.js`    | capy-worker main                   | the link's mailbox on one channel of the connection the watch dials                                        |
 | `lightwriters.js`    | capy-worker main                   | every member's device wakes the watch's writer in its room's Autobase                                      |
@@ -107,8 +108,36 @@ peer, on which its store replicates (the blind peer serves any core it keeps on 
 **Opening.** A message's `info.wrapped` is its place in its author's keys core (named by the author's
 `set-prekey`, found in their writer); the block there (keybox.js) holds the secret sealed to each device's newest
 prekey, and the watch opens the one sealed to one of its own, then the box (shred.js, AES-256-GCM, the room and the
-id as additional data). A message from before the watch's prekey existed stays locked, as on any device that came
-later (keybox.js: nobody gets anything old).
+id as additional data). A message from before the watch's prekey existed has no copy for it, so the link brings its
+key: after the joins in its writers message (a device that predates it reads only the joins) the watch asks, for each
+room it has no whole history of, the keys of the messages before the one its last link got to ('' to start from the
+newest), and says how many parts it takes (128, past the link's other 32 messages). Once `added` is sent, the
+account's device sends, a room in turn, batches of the next 100 messages of each room it asked for and was added to
+(capy-worker's `watchhistory.js`: a message's key, or its newest edit's, with its author and writer; never a deleted
+one, never a secure room's), one Noise part each, then `done`; a device quiet for 20 s ends it. The watch keeps its
+link as soon as `added` comes and, once the link ends, each batch in `given/<room>` (below), taken from the account's own
+device in Noise with no check that it opens (a page uses one only if it does), and the place it got to in `watch.json`,
+so a link the network cuts short keeps what it brought and the next link again asks from there. For what no
+link brought the watch asks the members' devices online, as they ask each other (`lib/keys.js`, capy-worker's `presence-keys.js` and
+`keyrounds.js`): on each connection to a member it opens the room's `capy/presence` channel and speaks only its keys
+message, the capability made from the room's encryption key and the connection's handshake (`keyCapOf`), then, as
+soon as the other side's capability checks out, the person's identity signed over that handshake by the watch's
+lineage (a member closes a channel that says no identity within 30 s). Only once the room's history was read whole,
+and while the watch is in the room, it asks for the ids of what a page shows locked: the longest unasked first, newest
+first among them, 128 a message and at most 512 a room's channel in any minute, whatever asks (a page, a message it tails
+locked, the history's end, a new connection); an id not given is asked there again after a minute, then twice as long
+each time, at most six times on a channel, with no page or tail needed to ask it, and what the minute held back is asked as soon
+as the minute has passed (on the monotonic clock, never the device's). Every ask meets again a connection left with no channel, and a member's device that opens the channel again is met
+too, together at most 8 times in 10 s a connection, as a member meets one (`presence-budgets.js`). Nothing is said before the other
+side proves the room's key, and nothing more is given than any device with that key already gets from them; a key is
+taken only if it opens its own message's box (or its edit's), never for a message the records hide, and kept in a
+core of its own (`given/<room>`, sealed with the room's key, each entry checked on its own as it is read), so those
+messages open again with every member off. A message hidden since (deleted, its author banned, gone or purged, its
+writer removed) drops its keys from that core, and all of them go once the watch is out of the room. Its own hello is never sent, so the watch isn't shown online. No capy-worker change. A secure room
+keeps no history, so the watch never asks for, takes or keeps a key of one: capy-worker's `account-links.js` leaves
+secure rooms out of the link, and a room asks and takes only once its own first writer's `add-room` (its first 32
+blocks) is read and says it isn't secure or ephemeral (`secure: false` in `watch.json`); 32 blocks with no
+`add-room` settle it as secure.
 
 **Voice messages.** A voice message's pieces and end (`@capy/add-video`) count only from the writer of its message,
 the first of each place, as capy-worker's apply takes them; its end gives its length and waveform, and the same
@@ -136,12 +165,19 @@ that keep the account, opened with the welcome's account encryption key. It take
 takes, contacts and offers signed by the account's identity and the newest of each winning: `@capy/set-contact` (the mutual
 ones are listed, by their nickname, else the name kept with them, else the one a room of the watch shows, else the
 one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new`, from someone not blocked, are counted)
-and `@capy/add-room` from any of its writers (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
+and `@capy/add-room` from any of its writers (which rooms are direct, and each room's pin and mute, the newest of any
+device winning as the account's apply merges its prefs; a room the account has no mute for is as the link said). A
+listing of the rooms reads the account again, at most once every 30 s (the read ends after the listing has answered), and a pin or a mute the app wasn't
+told of is said as a change of the list (`rooms`), which lists the rooms again without reading any room's page; a
+mute goes to the gateways too, so a muted room's pushes stop. The list shows the pinned rooms first, the newest pin
+on top, as the phone does. A contact's direct room is a direct room of the watch whose only other
 member is them; a status is their newest profile's in the rooms the watch reads. What it read, and how far into
-each writer, is kept in `watch.json`, so each read starts where the last one ended. It writes nothing to the
+each writer, is kept in `watch.json`, so each read starts where the last one ended (a `watch.json` from before the rooms' prefs
+reads the account again from its start, once). It writes nothing to the
 account: the watch isn't one of its writers, and answering a request or starting a direct room takes a device of the
 identity (capy-worker's `contactpost.js` delivers them), so the list says to do those on the iPhone. As in its rooms,
-a revoked or removed device's records still count. It needs capy-worker 1.4.0's records (`saved`, `mutual` and the
+a revoked or removed device's records still count, its pins and direct rooms too: each writer is read on its own, so
+nothing places what a device wrote before or after its removal. It needs capy-worker 1.4.0's records (`saved`, `mutual` and the
 rest of `@capy/contact`), on the account's devices and in its own build: without them nobody is mutual, and the
 list is empty.
 
@@ -258,8 +294,13 @@ What it still can't do as apply does:
 - **The room's order**: the time a record says it was signed at stands in for apply's order, so a record signed
   with an earlier time than it was written at (by a device revoked since, someone banned or muted since, or a demoted
   admin) counts as of that time. The first copy of an id it reads, newest first, wins.
-- **What it reads first**: a room's first page waits for every writer to be read whole, once; a writer no peer has
-  is read on the next page.
+- **What it reads first**: a room's page shows its newest blocks at once and then reads every writer whole, once, from
+  where the last reading got to (kept in `watch.json` only after the records it found are in the log); a send, a
+  voice message, a reaction, an edit or a vote waits up to 20 s for every writer to be read to its end (waiting for a
+  peer as a page does), and otherwise fails with "Capy is still reading this room: try again", so nothing is wrapped
+  to someone banned long before the newest page. A writer no peer has (after the wait for one, until the history was
+  first read whole) can't be read, so it counts as read at the length the watch knows and never blocks a write; one a
+  peer has must be read to a length a peer confirmed.
 - **Calls, reports, a removed device without a claim, the account's own mutes of rooms, a secure room's settings**:
   not read (the watch reads no secure room).
 - **A room made after the link** comes when the iPhone links the watch again (above), not by itself.
@@ -271,6 +312,9 @@ per start); the blind peer's key it dials and when; the topic of the four digits
 when it looks for members (`members: true`); the sizes and times of encrypted frames. Never a secret key (a
 non-custodial `connect` carries none), never a core's key or discovery key (they travel inside Noise to the blind
 peer), never content.
+
+A member's device the watch reaches (`members: true`): what it learns of any other device with the room's key that
+asks it for keys: the person's identity, and the ids of the messages whose keys the watch lacks.
 
 The blind peer: what it learns of any member's device. It holds the room's cores without their encryption key; it
 sees a client (from the relay's address, with a key new at every start) ask for the room's writers and keys cores and
@@ -303,8 +347,11 @@ All of the watch's logic is this JavaScript, in Bare with QuickJS-NG; Swift is o
   Group's container), the relay's URL, the blind peers' keys. It answers newline-delimited JSON on `Bare.IPC`
   (`app/rpc.js`): requests `{ id, method, params }` (`state`, `startLink` (with the iPhone's code or none), `linkAgain`, `cancelLink`, `rooms`, `orgs`, `contacts`, `page`, `file`,
   `voice`, `send`, `sendVoice`, `registerPush`, `setGateways`, `reconnect`, `erase`), replies `{ id, result }` or `{ id, error }`, and events
-  `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`) and `error`. Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
+  `message`, `deleted`, `link` (a cancelled link ends as `cancelled`, a lost one as `gone`), `error` and `fault` (a store
+  it can't move out of the App Group: it refuses to start and leaves the store there for a later start to move). Bytes go as base64. `registerPush` keeps the APNs token and tells each gateway the
   push topics of its rooms that aren't muted (none to one that has no room left), again after a link, a new map and an erase.
+  An erase marks itself first, removes `watch.json` before the store (never linked with its store gone, which would fork
+  its writers), and a start that finds the mark finishes it.
 - **Swift** (`app/Watch`): the app's entry, the screens, the design and the components; `Bridge.swift` starts the
   worklet and passes its lines; `Client.swift` turns its replies and events into `AppModel`'s plain values and
   `AppModel`'s hooks into its methods. Native media: the microphone, Opus through AVAudioConverter in WebM

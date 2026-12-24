@@ -31,6 +31,18 @@ final class RoomGroupTests: XCTestCase {
     XCTAssertEqual(groups[0].rows.map(\.id), ["launch", "studio"])
   }
 
+  func testPinnedRoomsFirstTheNewestPinOnTopThenTheNewestMessage() {
+    let at = { (s: Double) in Date(timeIntervalSince1970: s) }
+    let rows = [
+      RoomRow(id: "old", name: "old", look: 0, at: at(10)),
+      RoomRow(id: "new", name: "new", look: 1, at: at(50)),
+      RoomRow(id: "pinned", name: "pinned", look: 2, at: at(1)),
+      RoomRow(id: "later", name: "later", look: 3),
+    ]
+    let ordered = Client.ordered(rows, pins: ["pinned": 100, "later": 200])
+    XCTAssertEqual(ordered.map(\.id), ["later", "pinned", "new", "old"])
+  }
+
   func testOnlyCompanyRoomsShowNoPersonalPart() throws {
     let groups = try XCTUnwrap(RoomGroup.of([RoomRow(id: "general", name: "general", look: 0, org: acme)], []))
     XCTAssertEqual(groups.map(\.org), [acme], "an organization the list didn't name is taken from its room")

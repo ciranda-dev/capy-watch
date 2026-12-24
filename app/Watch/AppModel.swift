@@ -20,7 +20,7 @@ final class AppModel {
   var contacts: ContactsState = .loading
   var messages: [String: [MessageRow]] = [:]
   var firstUnread: [String: String] = [:]
-  var updating = false
+  var loadingOlder: Set<String> = [] // the rooms whose older page is on its way
   var pushFailed = false
   var language: Language? = Settings.language {
     didSet { Settings.language = language }
@@ -55,9 +55,9 @@ final class AppModel {
 
 extension AppModel.Phase {
   // the worklet's answer (nil: none) to the phase shown when it was asked; one the person left meanwhile stays left
-  func after(_ linked: Bool?, asked shown: Self) -> Self {
+  func after(_ linked: Bool?, asked shown: Self, unmoved: Bool = false) -> Self {
     guard self == shown else { return self }
-    guard let linked else { return .broken(.didntOpen) }
+    guard let linked else { return .broken(unmoved ? .storeUnmoved : .didntOpen) }
     return linked ? .linked : .notLinked
   }
 
@@ -110,7 +110,7 @@ struct RootView: View {
           ScrollView {
             StateCard(
               kind: kind, action: kind == .didntStart ? nil : { removing = true },
-              retry: kind == .didntOpen ? { model.tryAgain() } : nil)
+              retry: kind == .didntOpen || kind == .storeUnmoved ? { model.tryAgain() } : nil)
           }
           .navigationDestination(isPresented: $removing) {
             RemoveWatchScreen(onRemove: { removing = false; remove() }, onCancel: { removing = false })
@@ -119,7 +119,7 @@ struct RootView: View {
       case .linked:
         NavigationStack(path: $path) {
           RoomsScreen(
-            state: model.rooms, orgs: model.orgs, connection: model.connection, updating: model.updating,
+            state: model.rooms, orgs: model.orgs, connection: model.connection, updating: !model.loadingOlder.isEmpty,
             onOpen: { path.append(Route.room($0.id)) },
             onContacts: { path.append(Route.contacts) },
             onSettings: { path.append(Route.settings) }
@@ -134,7 +134,7 @@ struct RootView: View {
                   onSend: { model.send(id, $0) }, onRetry: { model.retry(id, $0.id) },
                   onFocused: { if model.replyFocus?.roomId == id { model.replyFocus = nil } },
                   onRecord: { model.startRecording($0) }, onSendVoice: { model.sendRecording(id, $0) },
-                  updating: model.updating, onOlder: { model.loadOlder(id) },
+                  updating: model.loadingOlder.contains(id), onOlder: { model.loadOlder(id) },
                   onReact: { model.react(id, $0, $1, $2) }, onEdit: { model.edit(id, $0, $1) },
                   onVote: { model.vote(id, $0, $1) })
                   .onDisappear { model.openedRoom(id) }

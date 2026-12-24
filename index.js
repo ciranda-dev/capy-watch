@@ -6,8 +6,7 @@ const Corestore = require('corestore')
 const b4a = require('b4a')
 const z32 = require('z32')
 const { STATUS, LINK_FOR, REACH_FOR, codeOf } = require('capy-worker/lib/watchlink')
-const { LinkChannel } = require('capy-worker/lib/watchchannel')
-const { link, newCode } = require('./lib/link')
+const { link, newCode, linkChannel } = require('./lib/link')
 const { Room, writerKey } = require('./lib/room')
 const { Contacts } = require('./lib/contacts')
 const { Network } = require('./lib/network')
@@ -16,15 +15,30 @@ const state = require('./lib/state')
 
 const ROTATE_CHECK = 60 * 60 * 1000
 const HOLD_WAIT = 20 * 1000
+const ERASING = 'erasing'
 
 class Watch extends ReadyResource {
-  constructor(storage, { relay, fetch, blindPeers = [], members = true }) {
+  constructor(
+    storage,
+    { relay, fetch, blindPeers = [], members = true, keep = path.join(storage, 'store') }
+  ) {
     super()
     this.members = members
     this.storage = storage
+    this.keep = keep
+    this.failed = null
+    try {
+      // thrown here, not in the worklet, so every call is answered with why instead of none
+      if (!keep) throw new Error('The worklet has no folder out of the App Group for its store')
+      if (fs.existsSync(path.join(storage, ERASING))) erased(storage, keep) // one a stop cut short
+      this.failed = moved(path.join(storage, 'store'), keep)
+    } catch (err) {
+      this.failed = err
+    }
     this.file = path.join(storage, 'watch.json')
     this.gatewaysFile = path.join(storage, 'gateways.json')
-    this.store = new Corestore(path.join(storage, 'store'))
+    // never opened in the App Group: it starts once a later start moves it
+    this.store = this.failed ? null : new Corestore(keep)
     this.relay = relay
     this.fetch = fetch
     this.blindPeers = blindPeers
@@ -37,8 +51,8 @@ class Watch extends ReadyResource {
     this.saving = Promise.resolve()
     this.placing = Promise.resolve()
     this.joining = Promise.resolve()
-    this.network = this._networkOf(relay, blindPeers)
-    this.networks = new Map([[keyOf(relay, blindPeers), this.network]])
+    this.network = this.store && this._networkOf(relay, blindPeers)
+    this.networks = new Map(this.store ? [[keyOf(relay, blindPeers), this.network]] : [])
     this.placed = new Map()
   }
 
@@ -132,6 +146,7 @@ class Watch extends ReadyResource {
 
   async _open() {
     try {
+      if (this.failed) throw this.failed
       await this.store.ready()
       await fs.promises.mkdir(this.storage, { recursive: true })
       const gateways = await state.read(this.gatewaysFile)
@@ -157,7 +172,8 @@ class Watch extends ReadyResource {
     // its key in the account's list, which it never writes
     const account = again ? this.state.writer : crypto.randomBytes(32)
     const writerFor = (room) => writerKey(this.store, device, room)
-    const mailbox = new LinkChannel(this.swarm)
+    const historyFor = (one) => (this.rooms.has(one.id) ? this.rooms.get(one.id).historyFrom : '')
+    const mailbox = linkChannel(this.swarm)
     let expired = false
     // no person answers a link made again: a code that came late is dropped soon
     const timer = setTimeout(
@@ -169,18 +185,37 @@ class Watch extends ReadyResource {
     )
     this.linking = mailbox
     const identity = again ? this.state.identity : null
-    const done = link(this.swarm, code, { device, account, identity, writerFor, mailbox, onstate })
+    const keep = (result) =>
+      again ? this._joined(result) : this._linked(result, { device, account })
+    // kept as soon as it is added: a stop while its history comes must not leave it unlinked
+    let kept = null
+    const onadded = (result) => {
+      clearTimeout(timer) // added: only its history is left, which ends by itself
+      kept = keep(result)
+      kept.catch(noop)
+    }
+    const done = link(this.swarm, code, {
+      device,
+      account,
+      identity,
+      writerFor,
+      historyFor,
+      mailbox,
+      onstate,
+      onadded
+    })
       .finally(() => {
         clearTimeout(timer)
         if (this.linking === mailbox) this.linking = null
       })
-      .then((result) =>
-        expired && !result.statuses
-          ? { ...result, expired }
-          : again
-            ? this._joined(result)
-            : this._linked(result, { device, account })
-      )
+      .then(async (result) => {
+        if (expired && !result.statuses) return { ...result, expired }
+        try {
+          return await (kept ?? keep(result))
+        } finally {
+          if (result.statuses) await this._given(result)
+        }
+      })
     return {
       code,
       label: 'Watch · ' + z32.encode(account).slice(0, 6),
@@ -248,13 +283,27 @@ class Watch extends ReadyResource {
     return result
   }
 
+  // a key that can't be kept is asked of the members, as one never given
+  async _given({ welcome, given }) {
+    const failed = new Set()
+    for (const batch of given) {
+      const room = this.rooms.get(welcome.rooms[batch.room]?.id)
+      // its place stays at the last batch kept
+      if (!room || failed.has(room)) continue
+      await room.takeHistory(batch).catch((err) => {
+        failed.add(room)
+        room._failed(err)
+      })
+    }
+  }
+
   // a new prekey in each room once a day, sending or not: senders wrap only to recent ones
   async _publish() {
     for (const room of this.rooms.values()) {
       // said only to the app's listeners: an 'error' nobody hears throws (before a link's end)
-      await room
-        .publish()
-        .catch((err) => room.listenerCount('error') > 0 && room.emit('error', err))
+      await room.publish().catch((err) => {
+        if (!this.closing) room._failed(err)
+      })
     }
   }
 
@@ -308,7 +357,26 @@ class Watch extends ReadyResource {
     return { people: list, requests: contacts.requests(), reached }
   }
 
-  // opened once asked for: what can't be read there must not stop the rooms
+  // the stamp of the room's pin in the account, else null
+  pinnedAt(roomId) {
+    const pin = this.state?.contacts?.prefs?.[roomId]?.pin
+    return pin?.on ? pin.at : null
+  }
+
+  // as a device of the account last set it, else as the link said
+  mutedOf(roomId) {
+    const mute = this.state?.contacts?.prefs?.[roomId]?.mute
+    return mute ? mute.on : this.room(roomId).muted
+  }
+
+  // false when nobody had the account's writers, or one wasn't read to its end
+  async readAccount() {
+    if (!this.linked || this.closing) return false
+    const contacts = await this._contacts()
+    return contacts.update()
+  }
+
+  // opened once asked for, by the contacts or a listing of the rooms: what can't be read there must not stop the rooms
   _contacts() {
     this.contacts ??= (async () => {
       const contacts = new Contacts(this.store, this.state, () => this._save())
@@ -328,9 +396,9 @@ class Watch extends ReadyResource {
     return room
   }
 
-  async send(roomId, text) {
+  async send(roomId, text, { local = null } = {}) {
     const room = await this._ready(roomId)
-    const id = await room.send(text)
+    const id = await room.send(text, { local })
     return { id, held: await room.held({ wait: HOLD_WAIT }) }
   }
 
@@ -365,20 +433,23 @@ class Watch extends ReadyResource {
 
   async erase() {
     await this.close()
-    await fs.promises.rm(this.storage, { recursive: true, force: true })
+    erased(this.storage, this.keep)
   }
 
   async _close() {
     clearInterval(this.rotating)
+    // closing at once: what they still read would save to a closed watch, which is no error of theirs
+    for (const room of this.rooms.values()) room.closing = true
     if (this.linking) await this.linking.close()
     await this.joining // a room a link again is opening is closed with the rest
-    for (const room of this.rooms.values()) await room.close()
+    // together: each waits for the blocks its reading asked for, which one after another would add up
+    await Promise.all([...this.rooms.values()].map((room) => room.close()))
     const contacts = await this.contacts?.catch(noop)
     await contacts?.close()
     await this.saving // nothing written after an erase
     await this.placing
     for (const network of this.networks.values()) await network.close()
-    await this.store.close()
+    await this.store?.close()
   }
 }
 
@@ -396,6 +467,41 @@ function addedIn({ welcome, statuses, writers, heads }) {
 function phoneCode(code) {
   const { nameplate, secret } = codeOf(code)
   return { nameplate, secret: secret.toUpperCase() }
+}
+
+// the link first, so no start finds it linked with its store gone (that would fork its writers), and the mark last
+function erased(storage, keep) {
+  fs.mkdirSync(storage, { recursive: true })
+  fs.writeFileSync(path.join(storage, ERASING), '')
+  fs.rmSync(path.join(storage, 'watch.json'), { force: true })
+  if (keep) fs.rmSync(keep, { recursive: true, force: true })
+  for (const name of fs.readdirSync(storage)) {
+    if (name !== ERASING) fs.rmSync(path.join(storage, name), { recursive: true, force: true })
+  }
+  // the folder itself stays: the app made it out of backups
+  fs.rmSync(path.join(storage, ERASING), { force: true })
+}
+
+// iOS kills an app suspended with a lock in an App Group (0xdead10cc): a store kept there before moves out
+function moved(from, to) {
+  if (from === to || !fs.existsSync(from)) return null
+  if (fs.existsSync(to)) {
+    // the store out of the App Group is in use: a copy left in it is never opened again
+    try {
+      fs.rmSync(from, { recursive: true, force: true })
+    } catch {
+      // gone at a later start: it holds no lock, as nothing opens it
+    }
+    return null
+  }
+  try {
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.renameSync(from, to)
+    return null
+  } catch (err) {
+    const message = 'The store couldn’t move out of the App Group: ' + err.code
+    return Object.assign(new Error(message), { code: 'STORE_UNMOVED' })
+  }
 }
 
 function keyOf(relay, blindPeers) {

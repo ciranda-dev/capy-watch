@@ -1181,6 +1181,28 @@
         }
       }
     },
+    "Capy couldn't move what it keeps": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Capy não conseguiu mover o que guarda"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy no pudo mover lo que guarda"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر على Capy نقل ما يحتفظ به"
+          }
+        }
+      }
+    },
     "Capy couldn't register this watch for them. It tries again the next time it opens.": {
       "localizations": {
         "pt-BR": {
@@ -2387,28 +2409,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإشعارات غير مفعّلة"
-          }
-        }
-      }
-    },
-    "Older messages": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensagens mais antigas"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensajes anteriores"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "رسائل أقدم"
           }
         }
       }
@@ -3821,6 +3821,28 @@
         }
       }
     },
+    "Try again in a moment. If it still can't, remove this watch to erase it, then link it again.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tente de novo daqui a pouco. Se ainda não der, remova este relógio para apagar tudo e depois vincule-o de novo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve a intentarlo en un momento. Si sigue sin poder, quita este reloj para borrarlo y luego vincúlalo de nuevo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حاول مرة أخرى بعد قليل. إن تعذّر ذلك مجددًا، أزِل هذه الساعة لمحوه، ثم اربطها مرة أخرى."
+          }
+        }
+      }
+    },
     "Unlock your watch, then tap to try again.": {
       "localizations": {
         "pt-BR": {
@@ -4459,6 +4481,28 @@
         }
       }
     },
+    "muted": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "silenciada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "silenciada"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكتومة"
+          }
+        }
+      }
+    },
     "now": {
       "localizations": {
         "pt-BR": {
@@ -4477,6 +4521,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "الآن"
+          }
+        }
+      }
+    },
+    "pinned": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fixada"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fijada"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبتة"
           }
         }
       }

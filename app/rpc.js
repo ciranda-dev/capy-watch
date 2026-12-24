@@ -1,16 +1,23 @@
 const b4a = require('b4a')
 const z32 = require('z32')
+const { performance } = require('perf_hooks')
 const { STATUS } = require('capy-worker/lib/watchlink')
 const { topics } = require('../lib/push')
 const { PAGE } = require('../lib/room')
 
-function serve(stream, open, { push = null } = {}) {
+// the app lists the rooms on every change it hears: the account is read for them once in this long at most
+const READ_EVERY = 30 * 1000
+
+function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
   let watch = null
   let ready = null
   let linking = null
   let token = null
   let registered = new Set()
   const heard = new Set()
+  const shown = new Map() // each room's pin and mute as the app was last told
+  let readAt = -Infinity
+  let heardMutes = null // the rooms muted as the gateways were last told
 
   const say = (message) => stream.write(JSON.stringify(message) + '\n')
   const emit = (event, data) => say({ event, data })
@@ -18,7 +25,8 @@ function serve(stream, open, { push = null } = {}) {
   function start() {
     watch = open()
     ready = watch.ready().then(listen)
-    ready.catch((err) => emit('error', { message: err.message }))
+    // a store it can't move out of the App Group is the app's to log as a fault
+    ready.catch((err) => emit(err.code === 'STORE_UNMOVED' ? 'fault' : 'error', { message: err.message }))
   }
 
   function listen() {
@@ -34,9 +42,10 @@ function serve(stream, open, { push = null } = {}) {
   // each gateway its rooms' topics, and none to one that has no room left
   async function register() {
     if (!token || !push) return
+    heardMutes = mutesOf()
     const by = new Map([[watch.relay, []]])
     for (const relay of registered) by.set(relay, [])
-    const heard = (room) => !room.muted && room.standing !== 'removed'
+    const heard = (room) => !watch.mutedOf(room.id) && room.standing !== 'removed'
     const listened = watch.linked ? topics(watch.state).filter((t) => heard(watch.room(t.roomId))) : []
     for (const { roomId, topic } of listened) {
       const relay = watch.relayOf(roomId)
@@ -46,7 +55,54 @@ function serve(stream, open, { push = null } = {}) {
     const sent = await Promise.allSettled([...by].map(([relay, list]) => push(relay, token, list)))
     registered = new Set([...by.keys()].filter((relay, i) => by.get(relay).length > 0 || sent[i].status === 'rejected'))
     const failed = sent.find((result) => result.status === 'rejected')
-    if (failed) throw failed.reason
+    if (failed) {
+      heardMutes = null // the next listing tries again
+      throw failed.reason
+    }
+  }
+
+  // a listing reads the account again; a pin or a mute the app wasn't told of, whichever read found it, comes as a change of the list
+  function readPrefs() {
+    const now = performance.now()
+    if (now - readAt < readEvery) return
+    readAt = now
+    const reading = watch
+    reading.readAccount().then(
+      () => prefsSaid(reading),
+      (err) => {
+        if (!reading.closing) emit('error', { message: 'Reading the account for the list: ' + err.message })
+      }
+    )
+  }
+
+  function prefsOf(id) {
+    return { pinned: watch.pinnedAt(id), muted: watch.mutedOf(id) }
+  }
+
+  function prefsSaid(reading) {
+    if (reading !== watch) return
+    let listed = false
+    for (const room of watch.rooms.values()) {
+      const told = shown.get(room.id)
+      const now = prefsOf(room.id)
+      if (!told || (told.pinned === now.pinned && told.muted === now.muted)) continue
+      listed = true
+      shown.set(room.id, now)
+    }
+    if (listed) emit('rooms', null)
+    mutesHeard()
+  }
+
+  // the gateways' topics follow a mute, whichever read or listing saw it, so a muted room's pushes stop
+  function mutesHeard() {
+    if (token && push && mutesOf() !== heardMutes) {
+      register().catch((err) => emit('error', { message: err.message }))
+    }
+  }
+
+  function mutesOf() {
+    if (!watch.linked) return ''
+    return [...watch.rooms.keys()].filter((id) => watch.mutedOf(id)).join(',')
   }
 
   function roomOf(id) {
@@ -71,7 +127,8 @@ function serve(stream, open, { push = null } = {}) {
       mayEdit: m.mayEdit && room.standing === 'in',
       reactions: m.reactions,
       pinned: m.pinned,
-      poll: m.poll
+      poll: m.poll,
+      local: room.sentAs.get(m.id) ?? null
     }
   }
 
@@ -149,31 +206,40 @@ function serve(stream, open, { push = null } = {}) {
     },
 
     rooms() {
-      return [...watch.rooms.values()].map((room) => ({
+      const rooms = [...watch.rooms.values()].map((room) => ({
         id: room.id,
         name: room.shownName,
         photo: room.photo && b4a.toString(room.photo, 'base64'),
         standing: room.standing,
-        muted: room.muted,
+        muted: watch.mutedOf(room.id),
         members: room.data.members.length,
-        org: watch.orgOf(room.id)
+        org: watch.orgOf(room.id),
+        pinned: watch.pinnedAt(room.id)
       }))
+      for (const { id, pinned, muted } of rooms) shown.set(id, { pinned, muted })
+      mutesHeard()
+      readPrefs()
+      return rooms
     },
 
     orgs() {
       return watch.orgs()
     },
 
-    contacts() {
-      return watch.contactList()
+    async contacts() {
+      const list = await watch.contactList()
+      prefsSaid(watch)
+      return list
     },
 
     async page({ room: id, limit }) {
       const room = roomOf(id)
-      const page = await room.page({ limit })
-      const since = page.length === (limit ?? PAGE) ? page[page.length - 1].at : 0
+      const { messages: page, more } = await room.read({ limit })
+      // the lines before a full page wait for the page that shows them
+      const full = page.length > 0 && page.length === (limit ?? PAGE)
+      const since = more && full ? page[page.length - 1].at : 0
       const lines = room.lines(since).map((line) => lineOf(line, room))
-      return [...page.map((m) => messageOf(m, room)), ...lines]
+      return { messages: [...page.map((m) => messageOf(m, room)), ...lines], more }
     },
 
     async file({ room, message, index = 0 }) {
@@ -186,8 +252,8 @@ function serve(stream, open, { push = null } = {}) {
       return { data: b4a.toString(bytes, 'base64') }
     },
 
-    send({ room, text }) {
-      return watch.send(room, text)
+    send({ room, text, local }) {
+      return watch.send(room, text, { local: typeof local === 'string' ? local : null })
     },
 
     sendVoice({ room, webm, duration, waveform }) {
@@ -230,6 +296,8 @@ function serve(stream, open, { push = null } = {}) {
     async erase() {
       if (linking) await cancel(linking)
       heard.clear()
+      shown.clear()
+      readAt = -Infinity
       await ready.catch(noop)
       await watch.erase()
       start()
@@ -246,7 +314,7 @@ function serve(stream, open, { push = null } = {}) {
       if (method !== 'erase') await ready // erase also mends a watch that didn't open
       say({ id, result: (await methods[method](params || {})) ?? null })
     } catch (err) {
-      say({ id, error: err.message })
+      say({ id, error: err.message, code: err.code ?? null })
     }
   }
 
