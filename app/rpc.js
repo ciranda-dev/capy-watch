@@ -55,7 +55,10 @@ function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
     const sent = await Promise.allSettled([...by].map(([relay, list]) => push(relay, token, list)))
     registered = new Set([...by.keys()].filter((relay, i) => by.get(relay).length > 0 || sent[i].status === 'rejected'))
     const failed = sent.find((result) => result.status === 'rejected')
-    if (failed) throw failed.reason
+    if (failed) {
+      heardMutes = null // the next listing tries again
+      throw failed.reason
+    }
   }
 
   // a listing reads the account again; a pin or a mute the app wasn't told of, whichever read found it, comes as a change of the list

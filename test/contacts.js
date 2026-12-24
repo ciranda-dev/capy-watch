@@ -323,6 +323,27 @@ test('should list a room muted as the account last set it, and tell its gateway'
   t.alike(pushed, [2, 1], 'and no more pushes for it')
 })
 
+test('should tell a gateway again a mute it could not take', async (t) => {
+  const mutes = {}
+  const pushed = []
+  let down = false
+  const push = (relay, token, topics) => {
+    if (down) return Promise.reject(new Error('no gateway'))
+    pushed.push(topics.length)
+  }
+  const app = served(t, () => fake({}, () => Promise.resolve(true), mutes), { readEvery: 0, push })
+  await app.call('registerPush', { token: 'ab'.repeat(32) })
+  await app.call('rooms')
+  mutes.design = true
+  down = true
+  await app.call('rooms')
+  await tick()
+  down = false
+  await app.call('rooms')
+  await tick()
+  t.is(pushed.at(-1), 1, 'its pushes stop once the gateway answers')
+})
+
 test('should tell the gateways a mute a listing saw before the read that found it ended', async (t) => {
   const mutes = {}
   const pushed = []

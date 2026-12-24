@@ -1011,6 +1011,21 @@ test('should not take a writer as read at one peer’s length while another has 
   t.is(await room._scanFrom(w), 2)
 })
 
+test('should read on a writer that grows again as it is updated, so a write is not refused', async (t) => {
+  const core = lateCore(1, { late: 0 })
+  const peer = { remoteSynced: true, remoteLength: 2 }
+  core.peers = [peer]
+  core.update = () => {
+    core.length = Math.min(core.length + 1, 3)
+    peer.remoteLength = 3 // another message meanwhile
+    return Promise.resolve(true)
+  }
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  const w = room._follow(core.key, crypto.randomBytes(32), 0)
+  t.is(await room._scanFrom(w), 3, 'read to all it has')
+})
+
 function lockedIn(room, n) {
   const id = '00170000000000' + n + '-0a0b0c0d'
   const secret = newSecret()
