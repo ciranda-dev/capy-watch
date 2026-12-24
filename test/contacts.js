@@ -323,6 +323,25 @@ test('should list a room muted as the account last set it, and tell its gateway'
   t.alike(pushed, [2, 1], 'and no more pushes for it')
 })
 
+test('should tell the gateways a mute a listing saw before the read that found it ended', async (t) => {
+  const mutes = {}
+  const pushed = []
+  const push = (relay, token, topics) => pushed.push(topics.length)
+  let late = null
+  const app = served(t, () => fake({}, () => new Promise((resolve) => (late = resolve)), mutes), {
+    readEvery: 0,
+    push
+  })
+  await app.call('registerPush', { token: 'ab'.repeat(32) })
+  await app.call('rooms')
+  mutes.design = true // the read in flight took it already
+  await app.call('rooms')
+  late(true)
+  await tick()
+  await tick()
+  t.alike(pushed, [2, 1], 'its pushes stop all the same')
+})
+
 test('should keep the newest pin of a room, whichever device and order it is read in', (t) => {
   const kept = {
     account: crypto.randomBytes(32),

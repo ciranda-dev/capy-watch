@@ -356,11 +356,31 @@ test('should meet a connection with no channel though another channel proved the
   const keys = new Keys(room)
   t.teardown(() => keys.close())
   keys.channels.set(channelStub([]), new Map())
-  keys.sockets.set(watch, { take: () => false })
+  keys.sockets.set(watch, { take: () => true }) // its budget back after the window
   const other = channelOf(member, room)
   keys.ask()
   await until(() => other.said.length > 0)
-  t.ok(typeof other.said[0]?.cap === 'string', 'met by the next ask, though its budget ran out')
+  t.ok(typeof other.said[0]?.cap === 'string', 'met by the next ask')
+})
+
+test('should open its channel again on a connection only as often as a member meets one', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf()
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  let opened = 0
+  // the member closes each channel the watch opens, as one whose budget is spent does
+  Protomux.from(member).pair({ protocol: 'capy/presence', id: room.discoveryKey }, () => {
+    opened++
+    const other = channelOf(member, room)
+    other.channel.close()
+  })
+  keys.meet(watch)
+  for (let i = 0; i < 20; i++) {
+    keys.ask()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  t.ok(opened <= 9, opened + ' opened: the first and eight again in ten seconds at most')
 })
 
 function channelStub(sent) {

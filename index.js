@@ -190,6 +190,7 @@ class Watch extends ReadyResource {
     // kept as soon as it is added: a stop while its history comes must not leave it unlinked
     let kept = null
     const onadded = (result) => {
+      clearTimeout(timer) // added: only its history is left, which ends by itself
       kept = keep(result)
       kept.catch(noop)
     }
@@ -284,9 +285,15 @@ class Watch extends ReadyResource {
 
   // a key that can't be kept is asked of the members, as one never given
   async _given({ welcome, given }) {
+    const failed = new Set()
     for (const batch of given) {
       const room = this.rooms.get(welcome.rooms[batch.room]?.id)
-      if (room) await room.takeHistory(batch).catch((err) => room._failed(err))
+      // its place stays at the last batch kept
+      if (!room || failed.has(room)) continue
+      await room.takeHistory(batch).catch((err) => {
+        failed.add(room)
+        room._failed(err)
+      })
     }
   }
 

@@ -115,9 +115,9 @@ newest), and says how many parts it takes (128, past the link's other 32 message
 account's device sends, a room in turn, batches of the next 100 messages of each room it asked for and was added to
 (capy-worker's `watchhistory.js`: a message's key, or its newest edit's, with its author and writer; never a deleted
 one, never a secure room's), one Noise part each, then `done`; a device quiet for 20 s ends it. The watch keeps its
-link as soon as `added` comes, then each batch in `given/<room>` (below), as it comes from the account's own device in
-Noise with no check that it opens (a page uses one only if it does), and the place it got to in `watch.json`, so a link
-the network cuts short keeps what it brought and the next link again asks from there. For what no
+link as soon as `added` comes and, once the link ends, each batch in `given/<room>` (below), taken from the account's own
+device in Noise with no check that it opens (a page uses one only if it does), and the place it got to in `watch.json`,
+so a link the network cuts short keeps what it brought and the next link again asks from there. For what no
 link brought the watch asks the members' devices online, as they ask each other (`lib/keys.js`, capy-worker's `presence-keys.js` and
 `keyrounds.js`): on each connection to a member it opens the room's `capy/presence` channel and speaks only its keys
 message, the capability made from the room's encryption key and the connection's handshake (`keyCapOf`), then, as
@@ -127,8 +127,8 @@ and while the watch is in the room, it asks for the ids of what a page shows loc
 first among them, 128 a message and at most 512 a room's channel in any minute, whatever asks (a page, a message it tails
 locked, the history's end, a new connection); an id not given is asked there again after a minute, then twice as long
 each time, at most six times on a channel, with no page or tail needed to ask it, and what the minute held back is asked as soon
-as the minute has passed (on the monotonic clock, never the device's). Every ask meets again a connection left with no channel; a member's device that opens the channel again on one connection is met at most 8 times in 10 s, as a member
-meets one (`presence-budgets.js`). Nothing is said before the other
+as the minute has passed (on the monotonic clock, never the device's). Every ask meets again a connection left with no channel, and a member's device that opens the channel again is met
+too, together at most 8 times in 10 s a connection, as a member meets one (`presence-budgets.js`). Nothing is said before the other
 side proves the room's key, and nothing more is given than any device with that key already gets from them; a key is
 taken only if it opens its own message's box (or its edit's), never for a message the records hide, and kept in a
 core of its own (`given/<room>`, sealed with the room's key, each entry checked on its own as it is read), so those
