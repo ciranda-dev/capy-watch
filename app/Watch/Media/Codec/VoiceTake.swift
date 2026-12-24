@@ -18,6 +18,7 @@ final class VoiceTake: Sendable {
     private let frames = OSAllocatedUnfairLock(initialState: FrameMeter())
     // a buffer this take lost, not resampled or not encoded: it is a failed one
     private let lost = OSAllocatedUnfairLock(initialState: false)
+    private let ended = OSAllocatedUnfairLock(initialState: false)
 
     var broken: Bool { lost.withLock { $0 } }
 
@@ -45,11 +46,14 @@ final class VoiceTake: Sendable {
     var full: Bool { samples >= maxSamples }
 
     func add(_ buffer: AVAudioPCMBuffer) throws {
-        guard !full, buffer.frameLength > 0 else { return }
-        let room = maxSamples - samples
-        if Int(buffer.frameLength) > room { buffer.frameLength = AVAudioFrameCount(room) }
-        frames.withLock { $0.add(buffer) }
-        keep(try encoder.feed(buffer))
+        // one the tap still had as the take ended is dropped: its file is closed
+        try ended.withLockUnchecked { ended in
+            guard !ended, !full, buffer.frameLength > 0 else { return }
+            let room = maxSamples - samples
+            if Int(buffer.frameLength) > room { buffer.frameLength = AVAudioFrameCount(room) }
+            frames.withLock { $0.add(buffer) }
+            keep(try encoder.feed(buffer))
+        }
     }
 
     private func keep(_ made: [Data]) {
@@ -61,8 +65,11 @@ final class VoiceTake: Sendable {
     }
 
     func finish() throws -> Result {
-        keep(try encoder.finish())
-        try handle.close()
+        try ended.withLockUnchecked { ended in
+            ended = true
+            keep(try encoder.finish())
+            try handle.close()
+        }
         let data = try Data(contentsOf: folder.appendingPathComponent("packets.bin"))
         var all: [Data] = []
         var at = data.startIndex
