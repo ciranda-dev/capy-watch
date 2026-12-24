@@ -478,6 +478,19 @@ test(
   }
 )
 
+test('should not take a writer as read while a peer has told it has more', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  core.peers = [
+    { remoteSynced: true, remoteLength: 2 },
+    { remoteSynced: true, remoteLength: 3 }
+  ]
+  core.update = () => Promise.resolve(false) // that peer never sends the upgrade
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  room._follow(core.key, crypto.randomBytes(32), 0)
+  t.is(await room._scan(), false, "the blocks past the watch's length are still unread")
+})
+
 test('should open a room whose log of given keys holds a block it can’t read', async (t) => {
   const store = new Corestore(await t.tmp())
   t.teardown(() => store.close())
