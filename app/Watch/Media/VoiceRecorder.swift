@@ -30,7 +30,7 @@ final class VoiceRecorder {
   static let warnFromMs = VoiceRules.watchMaxMs - 10_000
 
   private var folder: URL?
-  private var recording: VoiceTake?
+  private(set) var recording: VoiceTake?
   private var engine: AVAudioEngine?
   private var feeder: Task<Void, Never>?
   private let queue = DispatchQueue(label: "dev.ciranda.capy.watchkitapp.voice")
@@ -126,8 +126,14 @@ final class VoiceRecorder {
       } catch {
         guard take.lose() else { return }
         Self.log.error("the microphone's buffers don't resample: \(error.localizedDescription, privacy: .public)")
+        Task { @MainActor in self?.ended(take) }
       }
     }
+  }
+
+  // a take that lost a buffer can only fail: ended at once, not when the person stops it
+  private func ended(_ take: VoiceTake) {
+    if phase == .recording, recording === take { stop() }
   }
 
   // a take a buffer went missing from is a failed one, never shown as fine
@@ -161,15 +167,14 @@ final class VoiceRecorder {
     do {
       try take.add(buffer)
     } catch {
-      guard take.lose() else { return }
-      Self.log.error("a buffer didn't encode: \(error.localizedDescription, privacy: .public)")
-      return
+      if take.lose() { Self.log.error("a buffer didn't encode: \(error.localizedDescription, privacy: .public)") }
     }
     let ms = take.ms
     let level = take.meter.level
     let full = take.full
     Task { @MainActor in
       guard self.phase == .recording, self.recording === take else { return }
+      if take.broken { return self.ended(take) }
       self.elapsed = ms
       self.levels.append(level)
       if self.levels.count > 24 { self.levels.removeFirst(self.levels.count - 24) }
@@ -202,6 +207,7 @@ final class VoiceRecorder {
       elapsed = result.duration
       phase = .review
     } catch {
+      Self.log.error("the take didn't finish: \(error.localizedDescription, privacy: .public)")
       abandon()
       phase = .failed
     }

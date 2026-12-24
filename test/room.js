@@ -9,7 +9,7 @@ const IdEnc = require('hypercore-id-encoding')
 const Corestore = require('corestore')
 const c = require('compact-encoding')
 const { OplogMessage } = require('autobase/lib/messages')
-const { Room } = require('../lib/room')
+const { Room, once } = require('../lib/room')
 const state = require('../lib/state')
 const { Identity, generateWords, signable } = require('capy-worker/lib/identity')
 const { seal, newSecret, editKeyId } = require('capy-worker/lib/shred')
@@ -659,7 +659,7 @@ test('should refuse a write when a block doesn’t come, from a peer there or on
   for (const peers of [[{}], []]) {
     const core = lateCore(2, { late: Infinity })
     core.peers = peers
-    core.update = resolved
+    core.update = () => Promise.resolve(true) // its length confirmed: only the blocks that don't come leave it unread
     const room = roomOf(storeOf(core))
     gated(room)
     room._follow(core.key, crypto.randomBytes(32), 0)
@@ -813,6 +813,153 @@ test('should ask for no key and take none in a secure room, nor before it knows 
     )
   }
 })
+
+test('should keep the keys its link gives for messages no page read, and none in a secure room', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = dataOf()
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  t.is(room.historyFrom, '', 'from the newest at its first link')
+  const id = '001700000000000-0a0b0c0d'
+  const secret = newSecret()
+  const author = crypto.randomBytes(32)
+  const writer = crypto.randomBytes(32)
+  const key = { id, secret, author, writer }
+  const odd = { ...key, id: 'Not An Id', secret: newSecret() }
+  await room.takeHistory({ before: id, last: false, keys: [key, odd] })
+  t.alike([...room.given.keys()], [id], 'kept, though no page holds its message')
+  t.is(room.historyFrom, id, 'the next link asks from there')
+  await room.takeHistory({ before: '', last: true, keys: [{ ...key, secret: newSecret() }] })
+  t.alike(room.given.get(id).secret, secret, 'one given already stays')
+  t.is(room.historyFrom, null, 'and nothing is asked once all came')
+  await room.close()
+
+  const again = new Room(store, data, signer, resolved)
+  await again.open()
+  const box = seal({ text: 'Before the link' }, secret, again._aad(id))
+  const message = { id, author: b4a.toString(author, 'hex'), info: {}, box, locked: true }
+  again.messages.set(id, message)
+  await again._open(message)
+  t.is(message.text, 'Before the link', 'opened from its log after a restart')
+  again.data.secure = true
+  again.dirty = true
+  await again._keep()
+  t.is(again.given.size, 0, 'dropped once the room is known as secure')
+  await again.takeHistory({ before: '', last: false, keys: [key] })
+  t.is(again.given.size, 0, 'and none taken in one')
+  t.is(again.historyFrom, null)
+  await again.close()
+})
+
+test('should take a writer whose peers all left as it was updated as one no peer has', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  core.peers = [{}]
+  core.update = () => {
+    core.peers = [] // its only peer goes before it answers
+    return Promise.resolve(false)
+  }
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  const w = room._follow(core.key, crypto.randomBytes(32), 0)
+  t.ok(await room._scan(), 'read at its local length, so it never holds a write')
+  t.ok(w.alone, 'and known to have no peer, so a peer that comes reads it again')
+})
+
+test('should show a page without waiting for its room’s first blocks', async (t) => {
+  const room = roomOf(storeOf(lateCore(0, { late: 0 })))
+  room.data.scanned = {}
+  let created = null
+  room._created = () => new Promise((resolve) => (created = resolve))
+  const page = room.page()
+  const shown = await Promise.race([
+    page.then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 1000))
+  ])
+  t.ok(shown, 'the page, while the first writer’s first blocks are still asked for')
+  let asked = 0
+  room.asker.ask = () => asked++
+  room.data.secure = false
+  created()
+  const closed = room.close()
+  await closed
+  t.is(asked, 1, 'and keys asked once they are read, before the room closes')
+})
+
+test('should keep where its reading got to every 256 blocks and at its end, not every 32', async (t) => {
+  const core = lateCore(320, { late: 0 })
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  let saves = 0
+  room.save = () => {
+    saves++
+    return resolved()
+  }
+  room._blocks = (w, start, end) => Promise.resolve(new Array(end - start).fill(null))
+  room._follow(core.key, crypto.randomBytes(32), 0).own = true
+  t.ok(await room._scan())
+  t.is(saves, 2, 'at 256 and at 320')
+  t.is(room.data.scanned[b4a.toString(core.key, 'hex')], 320)
+})
+
+test('should end a wait for an event once its emitter closes, and leave no listener', async (t) => {
+  const core = new EventEmitter()
+  const waited = once(core, 'peer-add', 60 * 1000)
+  core.emit('close')
+  const ended = await Promise.race([
+    waited.then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 1000))
+  ])
+  t.ok(ended, 'ended by the close, not its wait')
+  t.is(core.listenerCount('peer-add') + core.listenerCount('close'), 0)
+})
+
+test('should take an edit’s key again whose log failed to keep it', async (t) => {
+  const store = new Corestore(await t.tmp())
+  t.teardown(() => store.close())
+  const data = { ...dataOf(), secure: false }
+  const device = crypto.keyPair()
+  const signer = { device, lineage: null, identity: device.publicKey }
+  const room = new Room(store, data, signer, resolved)
+  await room.open()
+  t.teardown(() => room.close())
+  room.whole = true
+  const { id, message } = lockedIn(room, 0)
+  message.locked = false
+  const secret = newSecret()
+  const value = {
+    id,
+    n: 1,
+    at: 1700000000001,
+    box: seal({ text: 'Edited' }, secret, room._editAad(id, 1)),
+    wrapped: -1
+  }
+  room.records.edit = (m) => (m.id === id ? { value, writer: 'nobody' } : null)
+  const keyId = editKeyId(value)
+  const append = room.givenLog.append.bind(room.givenLog)
+  room.givenLog.append = () => Promise.reject(new Error('disk full'))
+  await t.exception(room.addKeys([{ id: keyId, secret }]), /disk full/)
+  t.is(room.view(message).text, null, 'shown locked again')
+  t.alike(room.wanted(), [keyId], 'so it is asked for again')
+  room.givenLog.append = append
+  await room.addKeys([{ id: keyId, secret }])
+  t.is(room.view(message).text, 'Edited', 'and taken the next time it comes')
+})
+
+test(
+  'should refuse a write once its room’s history is still unread after 20 s',
+  { timeout: 60000 },
+  async (t) => {
+    const room = roomOf(null)
+    room.scanning = new Promise(noop) // a reading that never ends
+    const started = performance.now()
+    await t.exception(room.send('Hello'), /still reading this room/)
+    const waited = performance.now() - started
+    t.ok(waited >= 19000 && waited < 30000, Math.round(waited / 1000) + ' s')
+  }
+)
 
 function lockedIn(room, n) {
   const id = '00170000000000' + n + '-0a0b0c0d'

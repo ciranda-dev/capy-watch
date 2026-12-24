@@ -54,13 +54,18 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
     do {
       let worklet = try Worklet()
       let ipc = try IPC(worklet: worklet)
-      // started under the lock: none once the push is finished, as nothing would terminate it
-      guard try lock.withLock({ () throws -> Bool in
+      guard lock.withLock({ handler != nil }) else { return nil }
+      // started out of the lock, so the time running out can finish meanwhile: then nothing else terminates it
+      try worklet.start(bundle, arguments: [folder.path])
+      let kept = lock.withLock { () -> Bool in
         guard handler != nil else { return false }
-        try worklet.start(bundle, arguments: [folder.path])
         self.worklet = worklet
         return true
-      }) else { return nil }
+      }
+      guard kept else {
+        worklet.terminate()
+        return nil
+      }
       try await ipc.write(Data((payload + "\n").utf8))
       var reply = Data()
       for await chunk in ipc {

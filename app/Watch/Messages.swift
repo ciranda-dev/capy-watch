@@ -45,6 +45,11 @@ extension Client {
     init(from decoder: Decoder) throws { result = Result { try T(from: decoder) } }
   }
 
+  struct Page: Decodable {
+    let messages: [Decoded<Message>]
+    let more: Bool
+  }
+
   // Each field on its own: one odd field doesn't hide the message
   struct Attachment: Decodable {
     let index: Int?

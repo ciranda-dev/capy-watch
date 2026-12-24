@@ -1,11 +1,11 @@
 import Foundation
 import os
 
-// the App Group's container, nil without it: never the app's own folder, which the extension wouldn't see
-// readable after first unlock (pushes open on a locked watch), never backed up (it holds the keys)
 enum Storage {
   private static let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "storage")
 
+  // the App Group's container, nil without it: never the app's own folder, which the extension wouldn't see
+  // readable after first unlock (pushes open on a locked watch), never backed up (it holds the keys)
   static var folder: URL? {
     let group = Bundle.main.object(forInfoDictionaryKey: "CapyAppGroup") as? String ?? ""
     guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {
@@ -30,13 +30,13 @@ enum Storage {
       values.isExcludedFromBackup = true
       try folder.setResourceValues(values)
     } catch {
-      log.error("the storage folder is in backups: \(error.localizedDescription, privacy: .public)")
+      log.fault("the storage folder is in backups: \(error.localizedDescription, privacy: .public)")
     }
     return folder
   }
 
   // the worklet's corestore: out of the App Group, where its lock gets the app killed as it is suspended (0xdead10cc)
-  static var store: URL? {
+  static func store() -> URL? {
     do {
       var folder = try FileManager.default.url(
         for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
@@ -47,7 +47,7 @@ enum Storage {
       do {
         try folder.setResourceValues(values)
       } catch {
-        log.error("the store's folder is backed up: \(error.localizedDescription, privacy: .public)")
+        log.fault("the store's folder is backed up: \(error.localizedDescription, privacy: .public)")
       }
       return folder.appendingPathComponent("store", isDirectory: true)
     } catch {

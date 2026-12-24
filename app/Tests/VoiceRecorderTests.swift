@@ -51,6 +51,22 @@ final class VoiceRecorderTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(decoded.ms, result.duration - VoiceMeta.duration(samples: Int(take.encoder.preSkip)) - 1)
   }
 
+  // the person isn't left recording for up to a minute a take that can only fail
+  func testATakeEndsAsFailedAtItsFirstLostBuffer() async throws {
+    let speech = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appendingPathComponent("../../vectors/fixtures/speech.wav").standardizedFileURL
+    UserDefaults.standard.set(speech.path, forKey: "voiceFixture")
+    defer { UserDefaults.standard.removeObject(forKey: "voiceFixture") }
+    let recorder = VoiceRecorder()
+    recorder.start()
+    XCTAssertEqual(recorder.phase, .recording)
+    let take = try XCTUnwrap(recorder.recording)
+    for _ in 0..<100 where take.ms < 300 { try await Task.sleep(nanoseconds: 10_000_000) }
+    XCTAssertTrue(take.lose(), "as the tap does when a buffer doesn't resample")
+    for _ in 0..<100 where recorder.phase == .recording { try await Task.sleep(nanoseconds: 10_000_000) }
+    XCTAssertEqual(recorder.phase, .failed, "failed at once, while the fixture still had seconds to give")
+  }
+
   func testATakeABufferWentMissingFromIsAFailedOne() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voice-test-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -8,6 +8,7 @@ enum StateKind {
   case notLinked
   case didntStart
   case didntOpen
+  case storeUnmoved
   case notErased
 }
 
@@ -45,6 +46,7 @@ struct StateCard: View {
     case .notLinked: return "Not linked"
     case .didntStart: return "Capy can't start"
     case .didntOpen: return "Capy didn't open"
+    case .storeUnmoved: return "Capy couldn't move what it keeps"
     case .notErased: return "Couldn't remove this watch"
     }
   }
@@ -58,6 +60,7 @@ struct StateCard: View {
     case .notLinked: return "This watch isn't on a Capy account. Link it from a device that has one."
     case .didntStart: return "This copy of Capy can't reach its storage on this watch. Install it again."
     case .didntOpen: return "What this watch keeps couldn't be read. Remove this watch to erase it, then link it again."
+    case .storeUnmoved: return "Try again in a moment. If it still can't, remove this watch to erase it, then link it again."
     case .notErased: return "What it kept may still be here. Try removing it again."
     }
   }
@@ -67,7 +70,7 @@ struct StateCard: View {
     case .noRooms, .noContacts, .didntStart: return nil
     case .noNetwork, .gatewayUnreachable: return "Try again"
     case .notLinked: return "Link to my account"
-    case .didntOpen, .notErased: return "Remove this watch"
+    case .didntOpen, .storeUnmoved, .notErased: return "Remove this watch"
     }
   }
 
@@ -76,14 +79,14 @@ struct StateCard: View {
     case .noRooms, .noContacts, .didntStart: return nil
     case .noNetwork, .gatewayUnreachable: return .refresh
     case .notLinked: return .link
-    case .didntOpen, .notErased: return .trash
+    case .didntOpen, .storeUnmoved, .notErased: return .trash
     }
   }
 
   private var buttonKind: ButtonKind {
     switch kind {
     case .notLinked: return .primary
-    case .didntOpen, .notErased: return .danger
+    case .didntOpen, .storeUnmoved, .notErased: return .danger
     default: return .secondary
     }
   }

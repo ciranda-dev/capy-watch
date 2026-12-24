@@ -52,23 +52,30 @@ final class VoiceTake: Sendable {
             let room = maxSamples - samples
             if Int(buffer.frameLength) > room { buffer.frameLength = AVAudioFrameCount(room) }
             frames.withLock { $0.add(buffer) }
-            keep(try encoder.feed(buffer))
+            try keep(try encoder.feed(buffer))
         }
     }
 
-    private func keep(_ made: [Data]) {
+    // throws where FileHandle.write(_:) would raise, which no catch stops
+    private func keep(_ made: [Data]) throws {
         for packet in made {
             var length = UInt16(packet.count).littleEndian
-            handle.write(Data(bytes: &length, count: 2))
-            handle.write(packet)
+            try handle.write(contentsOf: Data(bytes: &length, count: 2))
+            try handle.write(contentsOf: packet)
         }
     }
 
     func finish() throws -> Result {
         try ended.withLockUnchecked { ended in
             ended = true
-            defer { try? handle.close() }
-            keep(try encoder.finish())
+            do {
+                try keep(try encoder.finish())
+            } catch {
+                try? handle.close()
+                throw error
+            }
+            // a close that fails can leave packets unwritten: the take is a failed one
+            try handle.close()
         }
         let data = try Data(contentsOf: folder.appendingPathComponent("packets.bin"))
         var all: [Data] = []

@@ -55,9 +55,9 @@ final class AppModel {
 
 extension AppModel.Phase {
   // the worklet's answer (nil: none) to the phase shown when it was asked; one the person left meanwhile stays left
-  func after(_ linked: Bool?, asked shown: Self) -> Self {
+  func after(_ linked: Bool?, asked shown: Self, unmoved: Bool = false) -> Self {
     guard self == shown else { return self }
-    guard let linked else { return .broken(.didntOpen) }
+    guard let linked else { return .broken(unmoved ? .storeUnmoved : .didntOpen) }
     return linked ? .linked : .notLinked
   }
 
@@ -110,7 +110,7 @@ struct RootView: View {
           ScrollView {
             StateCard(
               kind: kind, action: kind == .didntStart ? nil : { removing = true },
-              retry: kind == .didntOpen ? { model.tryAgain() } : nil)
+              retry: kind == .didntOpen || kind == .storeUnmoved ? { model.tryAgain() } : nil)
           }
           .navigationDestination(isPresented: $removing) {
             RemoveWatchScreen(onRemove: { removing = false; remove() }, onCancel: { removing = false })

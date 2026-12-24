@@ -108,16 +108,27 @@ peer, on which its store replicates (the blind peer serves any core it keeps on 
 **Opening.** A message's `info.wrapped` is its place in its author's keys core (named by the author's
 `set-prekey`, found in their writer); the block there (keybox.js) holds the secret sealed to each device's newest
 prekey, and the watch opens the one sealed to one of its own, then the box (shred.js, AES-256-GCM, the room and the
-id as additional data). A message from before the watch's prekey existed has no copy for it, so the watch asks the
-members' devices online for its key as they ask each other (`lib/keys.js`, capy-worker's `presence-keys.js` and
+id as additional data). A message from before the watch's prekey existed has no copy for it, so the link brings its
+key: after the joins in its writers message (a device that predates it reads only the joins) the watch asks, for each
+room it has no whole history of, the keys of the messages before the one its last link got to ('' to start from the
+newest), and says how many parts it takes (128, past the link's other 32 messages). Once `added` is sent, the
+account's device sends, a room in turn, batches of the next 100 messages of each room it asked for and was added to
+(capy-worker's `watchhistory.js`: a message's key, or its newest edit's, with its author and writer; never a deleted
+one, never a secure room's), one Noise part each, then `done`; a device quiet for 20 s ends it. The watch keeps its
+link as soon as `added` comes, then each batch in `given/<room>` (below), as it comes from the account's own device in
+Noise with no check that it opens (a page uses one only if it does), and the place it got to in `watch.json`, so a link
+the network cuts short keeps what it brought and the next link again asks from there. For what no
+link brought the watch asks the members' devices online, as they ask each other (`lib/keys.js`, capy-worker's `presence-keys.js` and
 `keyrounds.js`): on each connection to a member it opens the room's `capy/presence` channel and speaks only its keys
 message, the capability made from the room's encryption key and the connection's handshake (`keyCapOf`), then, as
 soon as the other side's capability checks out, the person's identity signed over that handshake by the watch's
 lineage (a member closes a channel that says no identity within 30 s). Only once the room's history was read whole,
 and while the watch is in the room, it asks for the ids of what a page shows locked: the longest unasked first, newest
-first among them, 128 a message and at most 512 a connection in any minute, whatever asks (a page, a message it tails
-locked, the history's end, a new connection), each again a minute after it was asked there; with no channel left, it
-meets its connections again. Nothing is said before the other
+first among them, 128 a message and at most 512 a room's channel in any minute, whatever asks (a page, a message it tails
+locked, the history's end, a new connection); an id not given is asked there again after a minute, then twice as long
+each time, at most six times on a channel, with no page or tail needed to ask it, and what the minute held back is asked as soon
+as the minute has passed (on the monotonic clock, never the device's). Every ask meets again a connection left with no channel; a member's device that opens the channel again on one connection is met at most 8 times in 10 s, as a member
+meets one (`presence-budgets.js`). Nothing is said before the other
 side proves the room's key, and nothing more is given than any device with that key already gets from them; a key is
 taken only if it opens its own message's box (or its edit's), never for a message the records hide, and kept in a
 core of its own (`given/<room>`, sealed with the room's key, each entry checked on its own as it is read), so those
@@ -154,12 +165,19 @@ that keep the account, opened with the welcome's account encryption key. It take
 takes, contacts and offers signed by the account's identity and the newest of each winning: `@capy/set-contact` (the mutual
 ones are listed, by their nickname, else the name kept with them, else the one a room of the watch shows, else the
 one they asked with; a blocked one is not), `@capy/set-contact-offer` (the contact requests still `new`, from someone not blocked, are counted)
-and `@capy/add-room` from any of its writers (which rooms are direct). A contact's direct room is a direct room of the watch whose only other
+and `@capy/add-room` from any of its writers (which rooms are direct, and each room's pin and mute, the newest of any
+device winning as the account's apply merges its prefs; a room the account has no mute for is as the link said). A
+listing of the rooms reads the account again, at most once every 30 s (the read ends after the listing has answered), and a pin or a mute the app wasn't
+told of is said as a change of the list (`rooms`), which lists the rooms again without reading any room's page; a
+mute goes to the gateways too, so a muted room's pushes stop. The list shows the pinned rooms first, the newest pin
+on top, as the phone does. A contact's direct room is a direct room of the watch whose only other
 member is them; a status is their newest profile's in the rooms the watch reads. What it read, and how far into
-each writer, is kept in `watch.json`, so each read starts where the last one ended. It writes nothing to the
+each writer, is kept in `watch.json`, so each read starts where the last one ended (a `watch.json` from before the rooms' prefs
+reads the account again from its start, once). It writes nothing to the
 account: the watch isn't one of its writers, and answering a request or starting a direct room takes a device of the
 identity (capy-worker's `contactpost.js` delivers them), so the list says to do those on the iPhone. As in its rooms,
-a revoked or removed device's records still count. It needs capy-worker 1.4.0's records (`saved`, `mutual` and the
+a revoked or removed device's records still count, its pins and direct rooms too: each writer is read on its own, so
+nothing places what a device wrote before or after its removal. It needs capy-worker 1.4.0's records (`saved`, `mutual` and the
 rest of `@capy/contact`), on the account's devices and in its own build: without them nobody is mutual, and the
 list is empty.
 

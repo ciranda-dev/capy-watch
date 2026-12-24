@@ -56,7 +56,6 @@ struct RoomRow: Identifiable, Hashable {
   var unread: Int = 0
   var pinned = false
   var muted = false
-  var hasOlder = false
   var standing: Standing = .member
 }
 

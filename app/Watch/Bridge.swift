@@ -6,6 +6,7 @@ import os
 final class Bridge {
   struct Failure: LocalizedError {
     let errorDescription: String?
+    var code: String? = nil
   }
 
   private let worklet: Worklet
@@ -84,7 +85,7 @@ final class Bridge {
       onEvent(event, Self.json(message["data"]))
     } else if let id = message["id"] as? Int, let continuation = pending.removeValue(forKey: id) {
       if let error = message["error"] as? String {
-        continuation.resume(throwing: Failure(errorDescription: error))
+        continuation.resume(throwing: Failure(errorDescription: error, code: message["code"] as? String))
       } else {
         continuation.resume(returning: Self.json(message["result"]))
       }

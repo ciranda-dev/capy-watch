@@ -19,7 +19,8 @@ struct CapyWatchApp: App {
         #endif
         .task {
           #if DEBUG
-          if Gallery.name != nil { return } // a gallery screenshot draws samples, nothing more
+          // a gallery screenshot draws samples, and a test run starts nothing
+          if Gallery.name != nil || hostsTests { return }
           #endif
           Client.shared.start(model)
         }
@@ -38,12 +39,17 @@ struct CapyWatchApp: App {
   }
 }
 
+#if DEBUG
+// XCTest runs the unit tests in this app and exit()s it at their end, which crashes a worklet still running
+private let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+#endif
+
 final class AppDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
   private let log = Logger(subsystem: "dev.ciranda.capy.watchkitapp", category: "notifications")
 
   func applicationDidFinishLaunching() {
     #if DEBUG
-    if Gallery.name != nil { return }
+    if Gallery.name != nil || hostsTests { return }
     #endif
     let center = UNUserNotificationCenter.current()
     center.delegate = self

@@ -5,9 +5,11 @@ const { EventEmitter } = require('events')
 const b4a = require('b4a')
 const crypto = require('hypercore-crypto')
 const Hyperblobs = require('hyperblobs')
+const Corestore = require('corestore')
 const Watch = require('..')
 const { Room } = require('../lib/room')
 const { newCode } = require('../lib/link')
+const { editKeyId } = require('capy-worker/lib/shred')
 const { startNet, device, synced, until } = require('./helpers/net')
 
 const fetch = globalThis.fetch || require('bare-fetch')
@@ -30,7 +32,7 @@ async function linked(t, { members = false, before = noop, keep } = {}) {
   const roomId = await ana.account.addRoom('Design', { at: Date.now() })
   const [{ invite }] = await ana.account.getRooms()
   const brunoRoom = await bruno.account.joinRoom(invite)
-  await before({ ana, bruno, roomId })
+  await before({ ana, bruno, roomId, brunoRoom })
 
   const storage = path.join(root, 'watch')
   const watch = new Watch(storage, {
@@ -101,11 +103,15 @@ test(
 )
 
 test(
-  'should open the messages written before its link, with the keys of the members online',
+  'should open the messages written before a link that brought no keys, with the keys of the members online',
   SLOW,
   async (t) => {
     const ids = []
-    const before = async ({ ana, roomId }) => {
+    const before = async ({ ana, bruno, roomId }) => {
+      // as a device from before the link gave history links it
+      bruno.session.on('watch-link', (view) => {
+        if (view.state === 'asking') bruno.account._watchLink.history = null
+      })
       for (let i = 0; i < 3; i++) {
         ids.push(await ana.account.addMessage(roomId, 'Before ' + i, { at: Date.now() }))
       }
@@ -114,6 +120,7 @@ test(
     const { net, ana, bruno, watch, storage } = await linked(t, { members: true, before })
     t.teardown(() => Promise.all([ana.close(), bruno.close()]))
     const room = [...watch.rooms.values()][0]
+    t.is(room.given.size, 0, 'no key came with this link')
     const opened = changed(room, () => ids.every((id) => room.messages.get(id)?.locked === false))
     const page = await room.page()
     t.ok(
@@ -137,6 +144,141 @@ test(
       ['Before 0', 'Before 1', 'Before 2'],
       'kept, so they open again with every member off'
     )
+  }
+)
+
+test(
+  'should open the messages written before its link with every other device off, and no secure room’s',
+  SLOW,
+  async (t) => {
+    const ids = []
+    let sealed = null
+    const before = async ({ ana, bruno, roomId, brunoRoom }) => {
+      for (let i = 0; i < 3; i++) {
+        ids.push(await ana.account.addMessage(roomId, 'Before ' + i, { at: Date.now() }))
+      }
+      const cabinet = await bruno.account.addRoom(
+        'Cabinet',
+        { at: Date.now() },
+        { secure: true, capacity: 2 }
+      )
+      sealed = await bruno.account.addMessage(cabinet, 'Only here', { at: Date.now() })
+      await ana.account.messages.editMessage(roomId, ids[0], 'Edited 0')
+      const room = bruno.account._room(brunoRoom)
+      const edited = async () => {
+        const edit = await room.messages._editOf(ids[0])
+        return edit && room.keys.has(editKeyId(edit))
+      }
+      await until(() => ids.slice(1).every((id) => room.keys.has(id)), 'Bruno opens them')
+      await until(edited, 'and the edit')
+      await until(() => synced(ana), 'Ana on the blind peer')
+    }
+    const { net, ana, bruno, watch, storage } = await linked(t, { before })
+    await Promise.all([ana.close(), bruno.close()])
+    t.is(watch.rooms.size, 1, 'never the secure room')
+    const room = [...watch.rooms.values()][0]
+    t.is(room.historyFrom, null, 'its device read the room to its start for it')
+    t.absent(room.given.has(sealed), 'nor a key of the secure room’s')
+    const texts = async (one) => {
+      const page = await one.page()
+      return ids.map((id) => one.view(page.find((m) => m.id === id)).text)
+    }
+    t.alike(await texts(room), ['Edited 0', 'Before 1', 'Before 2'], 'opened, nobody online')
+    await watch.close()
+
+    const alone = new Watch(storage, { relay: net.relay, fetch, blindPeers: [net.blindPeer] })
+    t.teardown(() => alone.close())
+    await alone.ready()
+    const again = [...alone.rooms.values()][0]
+    t.alike(await texts(again), ['Edited 0', 'Before 1', 'Before 2'], 'and after a restart')
+    t.is(again.historyFrom, null, 'its place kept')
+  }
+)
+
+test(
+  'should take the history of a room joined since when its iPhone links it again, and none it has whole',
+  SLOW,
+  async (t) => {
+    const { ana, bruno, watch } = await linked(t)
+    t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+    const later = await bruno.account.addRoom('Later', { at: Date.now() })
+    const ids = []
+    for (let i = 0; i < 2; i++) {
+      ids.push(await bruno.account.addMessage(later, 'Later ' + i, { at: Date.now() }))
+    }
+    await until(() => synced(bruno), 'Bruno on the blind peer')
+    t.is([...watch.rooms.values()][0].historyFrom, null, 'the first room’s came whole')
+
+    const code = newCode()
+    const { done } = watch.startLink({ code })
+    bruno.account.createWatchLink(code, { again: true })
+    const result = await done
+    t.alike(
+      result.given.map((batch) => result.welcome.rooms[batch.room].id),
+      [later],
+      'only the new room’s history'
+    )
+    await Promise.all([ana.close(), bruno.close()])
+    const page = await watch.room(later).page()
+    t.alike(
+      ids.map((id) => page.find((m) => m.id === id)?.text),
+      ['Later 0', 'Later 1'],
+      'opened with every other device off'
+    )
+    await watch.close()
+  }
+)
+
+test(
+  'should keep its link and the history that came when the link is cut, and ask the rest at the next',
+  SLOW,
+  async (t) => {
+    const ids = []
+    const before = async ({ ana, bruno, roomId, brunoRoom }) => {
+      for (let i = 0; i < 3; i++) {
+        ids.push(await ana.account.addMessage(roomId, 'Before ' + i, { at: Date.now() }))
+      }
+      const room = bruno.account._room(brunoRoom)
+      await until(() => ids.every((id) => room.keys.has(id)), 'Bruno opens them')
+      await until(() => synced(ana), 'Ana on the blind peer')
+      // two messages a batch, and the link cut once the first went
+      bruno.session.on('watch-link', (view) => {
+        if (view.state !== 'asking') return
+        const link = bruno.account._watchLink
+        const all = link.history
+        let calls = 0
+        link.history = (entry, from) => {
+          if (calls++ === 0) return all(entry, from, 2)
+          link.cancel()
+          return null
+        }
+      })
+    }
+    const { ana, bruno, watch, result } = await linked(t, { before })
+    t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+    t.ok(result.statuses, 'linked though cut')
+    const room = [...watch.rooms.values()][0]
+    t.is(room.historyFrom, ids[1], 'its place: the oldest it got')
+    t.alike([...room.given.keys()].sort(), [ids[1], ids[2]])
+
+    const code = newCode()
+    const { done } = watch.startLink({ code })
+    bruno.account.createWatchLink(code, { again: true })
+    const again = await done
+    t.alike(
+      again.given.flatMap((batch) => batch.keys.map((key) => key.id)),
+      [ids[0]],
+      'only what the first left'
+    )
+    t.is(room.historyFrom, null)
+    await Promise.all([ana.close(), bruno.close()])
+    const page = await room.page()
+    t.alike(
+      ids.map((id) => page.find((m) => m.id === id)?.text),
+      ['Before 0', 'Before 1', 'Before 2'],
+      'all of it, nobody online'
+    )
+    await watch.close()
   }
 )
 
@@ -292,9 +434,11 @@ test(
     let changes = 0
     room.on('changed', () => changes++)
 
+    const release = held(room)
     const page = await room.page({ limit: 1 })
     t.is(page.length, 1, 'the newest message')
     t.ok(room.scanning, 'the history before it is still being read')
+    release()
     await until(() => !room.scanning, 'the whole history read')
     t.alike(room.photo, picture, 'the picture, from the history')
     t.ok(changes > 0, 'said as a change, so the app lists the room again')
@@ -303,6 +447,136 @@ test(
     t.ok(kept.scanned[anaWriter] > 200, 'where the reading got to, kept')
   }
 )
+
+test(
+  'should reach every message of a long room a page at a time, as the watch scrolls back',
+  SLOW,
+  async (t) => {
+    const { ana, bruno, roomId, watch } = await linked(t)
+    t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
+    const anaRoom = ana.account._room(roomId)
+    const room = [...watch.rooms.values()][0]
+    await until(
+      () => anaRoom.base.view.get('@capy/prekeys', { writer: room.writer.key }),
+      'Ana takes its prekey'
+    )
+    const said = []
+    for (let i = 0; i < 200; i++) {
+      said.push('Ana ' + i)
+      await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() })
+    }
+    await until(() => synced(ana), 'Ana on the blind peer')
+
+    // no scan, which would read the history by itself: only the pages read it
+    let page = await room.read({ limit: 50, scan: false })
+    const seen = [...page.messages]
+    t.is(seen.length, 50, 'the first page')
+    t.ok(page.more, 'its writer not read back to its start')
+    while (page.more && seen.length < 400) {
+      page = await room.read({ limit: 50, before: seen[seen.length - 1].id, scan: false })
+      seen.push(...page.messages)
+    }
+    t.alike(seen.map((m) => m.text).sort(), said.sort(), 'every message, the first too')
+    t.is(
+      new Set(seen.map((m) => m.id)).size,
+      200,
+      'each once: a page holds only what is older than the last'
+    )
+  }
+)
+
+test('should answer a page though a writer’s peer never answers its update', SLOW, async (t) => {
+  const { ana, bruno, roomId, watch } = await linked(t)
+  t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
+  const room = [...watch.rooms.values()][0]
+  const anaWriter = b4a.toString(ana.account._room(roomId).base.local.key, 'hex')
+  await ana.account.addMessage(roomId, 'Hello', { at: Date.now() })
+  await until(() => synced(ana), 'Ana on the blind peer')
+  // a peer that is connected but never answers, as a stalled relay session leaves it
+  const core = room.writers.get(anaWriter).core
+  const update = core.update.bind(core)
+  let answer = null
+  core.update = (opts) => new Promise((resolve) => (answer = () => resolve(update(opts))))
+  let timer = null
+  const read = await Promise.race([
+    room.read({ limit: 1, scan: false }),
+    new Promise((resolve) => (timer = setTimeout(() => resolve(null), 60000)))
+  ])
+  clearTimeout(timer)
+  t.ok(read, 'the page comes, with what was there')
+  t.ok(read?.more, 'and that writer is still to be read, by the next page')
+  const changed = new Promise((resolve) => room.once('changed', resolve))
+  answer()
+  await changed
+  t.pass('said as a change once its peer answers, so the app reads it again')
+})
+
+test(
+  'should answer a page though a writer’s keys core never answers its update',
+  SLOW,
+  async (t) => {
+    const { ana, bruno, roomId, watch } = await linked(t)
+    t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
+    const room = [...watch.rooms.values()][0]
+    const anaRoom = ana.account._room(roomId)
+    await until(
+      () => anaRoom.base.view.get('@capy/prekeys', { writer: room.writer.key }),
+      'Ana takes its prekey'
+    )
+    await ana.account.addMessage(roomId, 'Hello', { at: Date.now() })
+    await until(() => synced(ana), 'Ana on the blind peer')
+    const anaWriter = b4a.toString(anaRoom.base.local.key, 'hex')
+    // its copy for this watch is past what the watch has of her keys core, and that core's peer never answers
+    const w = room.writers.get(anaWriter)
+    const update = room._backFrom.bind(room)
+    room._backFrom = async (writer, limit) => {
+      await update(writer, limit)
+      if (writer === w && w.keys) w.keys.update = () => new Promise(() => {})
+    }
+    let timer = null
+    const page = await Promise.race([
+      room.page({ limit: 1, scan: false }),
+      new Promise((resolve) => (timer = setTimeout(() => resolve(null), 90000)))
+    ])
+    clearTimeout(timer)
+    t.ok(page, 'the page comes, its message still locked or opened')
+  }
+)
+
+test.solo('should keep its place in a history it reads on from part way', SLOW, async (t) => {
+  const { ana, bruno, roomId, watch, storage } = await linked(t)
+  t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
+  for (let i = 0; i < 400; i++) {
+    await ana.account.addMessage(roomId, 'Ana ' + i, { at: Date.now() })
+  }
+  await until(() => synced(ana), 'Ana on the blind peer')
+  const room = [...watch.rooms.values()][0]
+  const anaWriter = b4a.toString(ana.account._room(roomId).base.local.key, 'hex')
+  await room.page({ limit: 1, scan: false })
+  await until(() => !room.scanning, 'no other reading of the history')
+  // read before to a length that is no multiple of a read: a core that had 37 blocks then
+  const w = room.writers.get(anaWriter)
+  w.scanned = 37
+  room.data.scanned[anaWriter] = 37
+  const STOP = 37 + 8 * 32
+  const keeps = []
+  const keep = room._keep.bind(room)
+  room._keep = () => {
+    keeps.push(w.scanned)
+    return keep()
+  }
+  const blocks = room._blocks.bind(room)
+  let release = null
+  const held = new Promise((resolve) => (release = resolve))
+  room._blocks = (core, start, end) =>
+    room.scanning && core === w && start >= STOP + 64
+      ? held.then(() => blocks(core, start, end))
+      : blocks(core, start, end)
+  room._scan()
+  await until(() => w.scanned >= STOP + 64, 'read past it')
+  release()
+  t.ok(keeps.includes(STOP), 'its place kept part way, as a stop there would need')
+})
 
 test(
   'should show a long room’s newest page at once and read its history on across a kill',
@@ -324,7 +598,7 @@ test(
     await until(() => synced(ana), 'Ana on the blind peer')
     const anaWriter = b4a.toString(anaRoom.base.local.key, 'hex')
     const length = anaRoom.base.local.length
-    const STOP = 4 * 32
+    const STOP = 8 * 32 // where a reading keeps its place
 
     // the scan held past its first blocks until the watch closes, as a kill would leave it
     const blocks = room._blocks.bind(room)
@@ -390,17 +664,29 @@ test('should say no error of the readings an erase cuts short, in two rooms', SL
   t.is(rooms.length, 2)
   const errors = []
   for (const room of rooms) room.on('error', (err) => errors.push(err))
+  const releases = rooms.map(held)
   await Promise.all(rooms.map((room) => room.page({ limit: 1 })))
   t.ok(
     rooms.every((room) => room.scanning),
     'both still reading their history'
   )
+  for (const release of releases) release()
   await watch.erase()
   t.alike(errors, [], 'no error')
 })
 
 function hex(key) {
   return b4a.toString(key, 'hex')
+}
+
+// a room's history reading held at its first blocks until released, so a test sees it still reading
+function held(room) {
+  const blocks = room._blocks.bind(room)
+  let release = null
+  const gate = new Promise((resolve) => (release = resolve))
+  room._blocks = (w, start, end) =>
+    room.scanning ? gate.then(() => blocks(w, start, end)) : blocks(w, start, end)
+  return release
 }
 
 function scannedIn(storage, writer) {
@@ -438,6 +724,26 @@ test(
     )
   }
 )
+
+test('should leave no store in the App Group once one out of it is in use', async (t) => {
+  const root = await t.tmp()
+  const storage = path.join(root, 'group')
+  const keep = path.join(root, 'support', 'store')
+  fs.mkdirSync(path.join(storage, 'store'), { recursive: true })
+  fs.writeFileSync(path.join(storage, 'store', 'old'), '')
+  const before = new Corestore(keep)
+  await before.get({ name: 'kept' }).append(b4a.from('in use'))
+  await before.close()
+  const watch = new Watch(storage, { relay: 'http://127.0.0.1:1', fetch, keep })
+  t.absent(watch.failed, 'it opens')
+  t.absent(fs.existsSync(path.join(storage, 'store')), 'the copy left in the App Group is gone')
+  await watch.close()
+  const after = new Corestore(keep)
+  const kept = after.get({ name: 'kept' })
+  await kept.ready()
+  t.is(kept.length, 1, 'the one in use is kept')
+  await after.close()
+})
 
 function filesIn(dir, base = dir) {
   return fs

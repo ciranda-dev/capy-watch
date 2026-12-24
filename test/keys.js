@@ -34,12 +34,8 @@ test('should meet a member that opens its channel again, and close what it opene
 test('should ask for a key again a minute after it last asked', (t) => {
   const keys = new Keys({ ...roomOf(), wanted: () => ['b', 'a'] })
   const sent = []
-  const channel = {
-    closed: false,
-    userData: { handshakeHash: crypto.randomBytes(32) },
-    messages: { 9: { send: (message) => sent.push(message) } }
-  }
-  keys.asked.set(channel, new Map())
+  const channel = channelStub(sent)
+  keys.channels.set(channel, new Map())
   keys.ask(0)
   keys.ask(30 * 1000)
   const wants = () => sent.filter((message) => message.want)
@@ -53,12 +49,8 @@ test('should ask for the oldest asked first, a round at a time as a member reads
   for (let i = 599; i >= 0; i--) ids.push(String(i).padStart(3, '0'))
   const keys = new Keys({ ...roomOf(), wanted: () => ids })
   const sent = []
-  const channel = {
-    closed: false,
-    userData: { handshakeHash: crypto.randomBytes(32) },
-    messages: { 9: { send: (message) => sent.push(message) } }
-  }
-  keys.asked.set(channel, new Map())
+  const channel = channelStub(sent)
+  keys.channels.set(channel, new Map())
   keys.ask(0)
   t.ok(
     sent.every((m) => m.want.length <= 128),
@@ -81,12 +73,8 @@ test('should ask a channel for a round a minute at most, whatever asks', (t) => 
   const ids = []
   const keys = new Keys({ ...roomOf(), wanted: () => ids })
   const sent = []
-  const channel = {
-    closed: false,
-    userData: { handshakeHash: crypto.randomBytes(32) },
-    messages: { 9: { send: (message) => sent.push(message) } }
-  }
-  keys.asked.set(channel, new Map())
+  const channel = channelStub(sent)
+  keys.channels.set(channel, new Map())
   const asked = () => sent.flatMap((m) => m.want)
   for (let i = 0; i < 10; i++) {
     for (let j = 0; j < 100; j++) ids.unshift(String(i * 100 + j).padStart(4, '0'))
@@ -213,8 +201,189 @@ test('should ask for no key in a secure room, nor in one not known yet, and take
   }
 })
 
+test('should ask again for keys it asked for once their wait has passed, though it asked for every one', (t) => {
+  const keys = new Keys({ ...roomOf(), wanted: () => ['a'] })
+  const channel = channelStub([])
+  keys.channels.set(channel, new Map())
+  const delays = later(t)
+  keys.ask(0)
+  t.alike(delays, [60 * 1000], 'a minute after, with no page or tail to ask it')
+  keys.close()
+})
+
+test('should ask for what the minute held back as soon as the minute has passed', (t) => {
+  const ids = []
+  for (let i = 0; i < 512; i++) ids.push(String(i).padStart(4, '0'))
+  const keys = new Keys({ ...roomOf(), wanted: () => ids })
+  const channel = channelStub([])
+  keys.channels.set(channel, new Map())
+  const delays = later(t)
+  keys.ask(0)
+  ids.unshift('9999')
+  keys.ask(59 * 1000)
+  t.is(delays[delays.length - 1], 1000, 'when the round asked at 0 leaves the minute')
+  keys.close()
+})
+
+test('should ask for a key no member gives less and less often, and then no more on that channel', (t) => {
+  const keys = new Keys({ ...roomOf(), wanted: () => ['a'] })
+  const sent = []
+  const channel = channelStub(sent)
+  keys.channels.set(channel, new Map())
+  const delays = later(t)
+  const minute = 60 * 1000
+  const asked = []
+  const waits = []
+  for (let at = 0; at <= 64 * minute; at += minute) {
+    const before = sent.length
+    keys.ask(at)
+    if (sent.length > before) {
+      asked.push(at / minute)
+      waits.push(keys.later ? delays[delays.length - 1] / minute : null)
+    }
+  }
+  t.alike(asked, [0, 1, 3, 7, 15, 31], 'each wait twice the one before, six times')
+  t.alike(waits, [1, 2, 4, 8, 16, null], 'its retry set for when it is due')
+  t.is(keys.later, null, 'and nothing left to ask it again')
+})
+
+test('should forget a key it asked for once its message no longer wants it', (t) => {
+  let ids = ['a', 'b']
+  const keys = new Keys({ ...roomOf(), wanted: () => ids })
+  const channel = channelStub([])
+  keys.channels.set(channel, new Map())
+  later(t)
+  keys.ask(0)
+  ids = ['b']
+  keys.ask(30 * 1000)
+  t.ok(keys.channels.get(channel).has('a'), 'still counted in the minute it was asked')
+  keys.ask(60 * 1000)
+  t.absent(keys.channels.get(channel).has('a'), 'and gone after it')
+  t.ok(keys.channels.get(channel).has('b'))
+  keys.close()
+})
+
+test('should meet a member that opens its channel again only as often as a member meets it', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf()
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  keys.meet(watch)
+  let met = 0
+  for (let i = 0; i < 12; i++) {
+    const other = channelOf(member, room)
+    await until(() => other.said.length > 0, 1000)
+    if (other.said.length > 0) met++
+    other.channel.close()
+    await until(() => other.closed, 200)
+  }
+  t.is(met, 9, 'its first channel and eight opened again in ten seconds')
+})
+
+test('should pair a connection once, and unpair it on close though its channel is gone', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf({ secure: undefined })
+  const keys = new Keys(room)
+  const mux = Protomux.from(watch)
+  const calls = { pair: 0, unpair: 0 }
+  const { pair, unpair } = mux
+  mux.pair = function (...args) {
+    calls.pair++
+    return pair.apply(mux, args)
+  }
+  mux.unpair = function (...args) {
+    calls.unpair++
+    return unpair.apply(mux, args)
+  }
+  Object.assign(room, { data: { secure: false }, keepsHistory: true })
+  keys.meet(watch)
+  keys.meet(watch)
+  t.is(keys.channels.size, 1, 'one channel at a time on a connection')
+  const other = channelOf(member, room)
+  await until(() => other.said.length > 0)
+  other.channel.close()
+  await until(() => other.closed)
+  t.is(calls.pair, 1, 'paired once for the connection')
+  room.closing = true
+  keys.close()
+  t.is(calls.unpair, 1, 'and unpaired as the room closes, with no channel open on it')
+})
+
 function resolved(value) {
   return Promise.resolve(value)
+}
+
+test('should take at most 128 keys of a message, as a member sends them', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf()
+  const added = []
+  room.addKeys = (entries) => resolved(added.push(entries.length))
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  keys.meet(watch)
+  const other = channelOf(member, room)
+  await until(() => other.said.length > 0)
+  other.channel.messages[9].send({ cap: keyCapOf(keys.secret, member, member.isInitiator) })
+  await until(() => other.said.some((m) => m.key))
+  const given = []
+  for (let i = 0; i < 200; i++) {
+    given.push({
+      id: String(1700000000000 + i).padStart(15, '0') + '-0a0b0c0d',
+      key: 'ab'.repeat(32)
+    })
+  }
+  other.channel.messages[9].send({ keys: given })
+  await until(() => added.length > 0)
+  t.alike(added, [128])
+})
+
+test('should wait for the minute to pass, not ask again at once, when a round held back keys already due', (t) => {
+  const ids = []
+  for (let i = 0; i < 600; i++) ids.push(String(i).padStart(4, '0'))
+  const keys = new Keys({ ...roomOf(), wanted: () => ids })
+  const channel = channelStub([])
+  keys.channels.set(channel, new Map())
+  const delays = later(t)
+  keys.ask(0)
+  keys.ask(60 * 1000)
+  t.is(delays[delays.length - 1], 60 * 1000, 'a minute after the round it asked')
+  keys.close()
+})
+
+test('should meet a connection with no channel though another channel proved the room’s key', async (t) => {
+  const [watch, member] = await connected(t)
+  const room = roomOf()
+  const keys = new Keys(room)
+  t.teardown(() => keys.close())
+  keys.channels.set(channelStub([]), new Map())
+  keys.sockets.set(watch, { take: () => false })
+  const other = channelOf(member, room)
+  keys.ask()
+  await until(() => other.said.length > 0)
+  t.ok(typeof other.said[0]?.cap === 'string', 'met by the next ask, though its budget ran out')
+})
+
+function channelStub(sent) {
+  return {
+    closed: false,
+    userData: { handshakeHash: crypto.randomBytes(32) },
+    messages: { 9: { send: (message) => sent.push(message) } },
+    close() {}
+  }
+}
+
+// the delay of each retry it sets, as setTimeout is told
+function later(t) {
+  const delays = []
+  const set = globalThis.setTimeout
+  globalThis.setTimeout = (fn, ms) => {
+    delays.push(ms)
+    return set(fn, ms)
+  }
+  t.teardown(() => {
+    globalThis.setTimeout = set
+  })
+  return delays
 }
 
 function roomOf(data = { secure: false }) {

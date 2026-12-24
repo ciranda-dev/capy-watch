@@ -33,6 +33,24 @@ final class LaunchTests: XCTestCase {
     }
   }
 
+  func testAStoreThatCouldntMoveOutOfTheAppGroupIsSaidAsThat() {
+    typealias Phase = AppModel.Phase
+    XCTAssertEqual(Phase.linked.after(nil, asked: .linked, unmoved: true), .broken(.storeUnmoved))
+    XCTAssertEqual(Phase.linked.after(true, asked: .linked, unmoved: true), .linked, "moved at a later try")
+    XCTAssertEqual(Phase.notLinked.after(nil, asked: .linked, unmoved: true), .notLinked, "removed meanwhile")
+  }
+
+  func testTheRoomsSpokenStateIsInEachLanguage() throws {
+    for (language, pinned, muted) in [("pt-BR", "fixada", "silenciada"), ("es", "fijada", "silenciada"), ("ar", "مثبتة", "مكتومة")] {
+      let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), language)
+      let bundle = try XCTUnwrap(Bundle(path: path))
+      XCTAssertEqual(bundle.localizedString(forKey: "pinned", value: nil, table: nil), pinned, language)
+      XCTAssertEqual(bundle.localizedString(forKey: "muted", value: nil, table: nil), muted, language)
+    }
+    let row = RoomRow(id: "a", name: "Design", look: 0, unread: 3, pinned: true, muted: true)
+    XCTAssertEqual(RoomRowView.spoken(row), "Design, 3 unread, pinned, muted")
+  }
+
   func testAPhaseThePersonLeftIsNoLongerTheGuess() {
     typealias Phase = AppModel.Phase
     let cases: [(now: Phase, asked: Phase, linked: Bool?, known: Bool, why: String)] = [

@@ -10,11 +10,9 @@ Bare.on('uncaughtException', (err) => report(err))
 Bare.on('unhandledRejection', (err) => report(err))
 
 // never index.js's storage/store: a store in the App Group gets a suspended watch killed
-if (!keep) throw new Error('The worklet has no folder out of the App Group for its store')
-
 const rpc = serve(
   Bare.IPC,
-  () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers), keep }),
+  () => new Watch(storage, { relay, fetch, blindPeers: keysOf(blindPeers), keep: keep || null }),
   { push }
 )
 
