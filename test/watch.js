@@ -268,7 +268,7 @@ test(
     t.is((await anaRoom.getClip(voiceId)).meta.duration, meta.duration)
 
     await alone.erase()
-    t.absent(fs.existsSync(storage), 'erased')
+    t.alike(fs.readdirSync(storage), [], 'erased, its folder left as the app made it')
     const again = new Watch(storage, { relay: net.relay, fetch, blindPeers: [net.blindPeer] })
     t.teardown(() => again.close())
     await again.ready()
@@ -727,7 +727,7 @@ test('should keep its store out of the shared folder, and move one kept there be
   t.alike(await again.get(0), b4a.from('hello'), 'with what it kept')
   await watch.erase()
   t.absent(fs.existsSync(keep), 'erased with the rest')
-  t.absent(fs.existsSync(storage))
+  t.alike(fs.readdirSync(storage), [], 'its folder empty, as the app made it')
 })
 
 test('should refuse to start with a store it can’t move out of the shared folder, and leave it there', async (t) => {

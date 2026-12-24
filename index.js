@@ -424,7 +424,8 @@ function erased(storage, keep) {
   for (const name of fs.readdirSync(storage)) {
     if (name !== ERASING) fs.rmSync(path.join(storage, name), { recursive: true, force: true })
   }
-  fs.rmSync(storage, { recursive: true, force: true })
+  // the folder itself stays: the app made it out of backups
+  fs.rmSync(path.join(storage, ERASING), { force: true })
 }
 
 // iOS kills an app suspended with a lock in an App Group (0xdead10cc): a store kept there before moves out
