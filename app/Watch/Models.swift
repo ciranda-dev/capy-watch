@@ -99,6 +99,7 @@ struct MessageRow: Identifiable, Hashable {
   var line: LineRow? = nil
   var reactions: [ReactionRow] = []
   var poll: PollRow? = nil
+  var local: String? = nil // the pending row this watch showed it as while it was sent
 }
 
 struct PollRow: Hashable {

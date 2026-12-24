@@ -20,7 +20,7 @@ final class AppModel {
   var contacts: ContactsState = .loading
   var messages: [String: [MessageRow]] = [:]
   var firstUnread: [String: String] = [:]
-  var updating = false
+  var loadingOlder: Set<String> = [] // the rooms whose older page is on its way
   var pushFailed = false
   var language: Language? = Settings.language {
     didSet { Settings.language = language }
@@ -119,7 +119,7 @@ struct RootView: View {
       case .linked:
         NavigationStack(path: $path) {
           RoomsScreen(
-            state: model.rooms, orgs: model.orgs, connection: model.connection, updating: model.updating,
+            state: model.rooms, orgs: model.orgs, connection: model.connection, updating: !model.loadingOlder.isEmpty,
             onOpen: { path.append(Route.room($0.id)) },
             onContacts: { path.append(Route.contacts) },
             onSettings: { path.append(Route.settings) }
@@ -134,7 +134,7 @@ struct RootView: View {
                   onSend: { model.send(id, $0) }, onRetry: { model.retry(id, $0.id) },
                   onFocused: { if model.replyFocus?.roomId == id { model.replyFocus = nil } },
                   onRecord: { model.startRecording($0) }, onSendVoice: { model.sendRecording(id, $0) },
-                  updating: model.updating, onOlder: { model.loadOlder(id) },
+                  updating: model.loadingOlder.contains(id), onOlder: { model.loadOlder(id) },
                   onReact: { model.react(id, $0, $1, $2) }, onEdit: { model.edit(id, $0, $1) },
                   onVote: { model.vote(id, $0, $1) })
                   .onDisappear { model.openedRoom(id) }

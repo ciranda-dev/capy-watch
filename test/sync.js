@@ -2,6 +2,7 @@ const test = require('brittle')
 const fs = require('fs')
 const path = require('path')
 const { EventEmitter } = require('events')
+const { performance } = require('perf_hooks')
 const b4a = require('b4a')
 const Watch = require('..')
 const { serve } = require('../app/rpc')
@@ -218,7 +219,7 @@ test(
     bruno.account.createWatchLink({ nameplate: code.nameplate, secret: code.secret })
     await until(() => watch.events.some((e) => e.data?.state === 'linked'), 'linked')
     const room = watch.server.watch.room(brunoRoom)
-    const start = Date.now()
+    const start = performance.now()
     await scrolled(watch, brunoRoom)
     await until(
       () => said.every((text) => [...room.messages.values()].some((m) => m.text === text)),
@@ -229,7 +230,7 @@ test(
       '1. all ' +
         said.length +
         " from before the link opened with only Bruno's phone online, in " +
-        (Date.now() - start) +
+        Math.round(performance.now() - start) +
         ' ms'
     )
     await watch.close()

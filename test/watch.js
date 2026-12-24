@@ -468,22 +468,44 @@ test(
     await until(() => synced(ana), 'Ana on the blind peer')
 
     // no scan, which would read the history by itself: only the pages read it
-    let page = await room.read({ limit: 50, scan: false })
-    const seen = [...page.messages]
-    t.is(seen.length, 50, 'the first page')
+    let limit = 50
+    let page = await room.read({ limit, scan: false })
+    t.is(page.messages.length, 50, 'the first page')
     t.ok(page.more, 'its writer not read back to its start')
-    while (page.more && seen.length < 400) {
-      page = await room.read({ limit: 50, before: seen[seen.length - 1].id, scan: false })
-      seen.push(...page.messages)
+    while (page.more && limit < 400) {
+      limit += 50
+      page = await room.read({ limit, scan: false })
     }
-    t.alike(seen.map((m) => m.text).sort(), said.sort(), 'every message, the first too')
-    t.is(
-      new Set(seen.map((m) => m.id)).size,
-      200,
-      'each once: a page holds only what is older than the last'
-    )
+    t.is(limit, 200, 'a page more each time')
+    t.alike(page.messages.map((m) => m.text).sort(), said.sort(), 'every message, the first too')
   }
 )
+
+test('should name the row a send was shown as, after a restart too', SLOW, async (t) => {
+  const { net, ana, bruno, roomId, watch, storage } = await linked(t)
+  t.teardown(() => Promise.all([ana.close(), bruno.close()]))
+  const room = [...watch.rooms.values()][0]
+  await until(
+    () => ana.account._room(roomId).base.view.get('@capy/prekeys', { writer: room.writer.key }),
+    'Ana takes its prekey'
+  )
+  const { id } = await watch.send(room.id, 'On my way', { local: 'local-7' })
+  t.is(room.sentAs.get(id), 'local-7')
+  await watch.close()
+  const again = new Watch(storage, {
+    relay: net.relay,
+    fetch,
+    blindPeers: [net.blindPeer],
+    members: false
+  })
+  t.teardown(() => again.close())
+  await again.ready()
+  t.is(
+    again.room(room.id).sentAs.get(id),
+    'local-7',
+    'kept with the room, for a worklet started again'
+  )
+})
 
 test('should answer a page though a writer’s peer never answers its update', SLOW, async (t) => {
   const { ana, bruno, roomId, watch } = await linked(t)
@@ -543,7 +565,7 @@ test(
   }
 )
 
-test.solo('should keep its place in a history it reads on from part way', SLOW, async (t) => {
+test('should keep its place in a history it reads on from part way', SLOW, async (t) => {
   const { ana, bruno, roomId, watch, storage } = await linked(t)
   t.teardown(() => Promise.all([watch.close(), ana.close(), bruno.close()]))
   for (let i = 0; i < 400; i++) {

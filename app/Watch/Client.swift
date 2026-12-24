@@ -418,12 +418,14 @@ final class Client {
 
   private func older(_ room: String) {
     guard let limit = paging.older(room) else { return }
-    model?.updating = true
+    model?.loadingOlder.insert(room)
     Task {
-      // asked by scrolling, not by the person: the next return to the top asks again
-      if await load(room, limit: limit) == false { log.error("an older page didn't come: \(room, privacy: .private) at \(limit, privacy: .public)") }
+      // asked by scrolling, not by the person: the top still in sight asks again
+      if await load(room, limit: limit) == false {
+        log.error("an older page didn't come: \(room, privacy: .private) at \(limit, privacy: .public)")
+      }
       paging.ended(room)
-      model?.updating = false
+      model?.loadingOlder.remove(room)
     }
   }
 
@@ -469,6 +471,8 @@ final class Client {
         let heard = try JSONDecoder().decode(Heard.self, from: data)
         put(heard.room, row(heard.message))
         showRooms()
+        // the record of a send that failed is written all the same: it waits for a blind peer
+        if heard.message.mine { pollHeld() }
       } catch {
         log.error("a message event didn't decode: \(String(describing: error), privacy: .public)")
       }
@@ -516,7 +520,9 @@ final class Client {
     guard case .text(let text) = row.body else { return }
     Task {
       do {
-        let result: Sent = try await busy { try await self.worklet().call("send", ["room": room, "text": text]) }
+        let result: Sent = try await busy {
+          try await self.worklet().call("send", ["room": room, "text": text, "local": row.id])
+        }
         // its record may have come first and taken the pending row's place
         model?.messages[room]?.removeAll { $0.id == row.id }
         var sent = row
@@ -527,10 +533,6 @@ final class Client {
         } else {
           model?.messages[room, default: []].append(sent)
         }
-        // another device's record of the same words took the pending row's place: it is sent, as its page says
-        if let i = model?.messages[room]?.firstIndex(where: { $0.id != result.id && Self.sentFrom($0, row) }) {
-          model?.messages[room]?[i].send = .sent
-        }
         // once its row says it waits, so the polling sees it
         if result.held { allHeld(room) }
         pollHeld()
@@ -538,7 +540,7 @@ final class Client {
         log.error("send: \(error.localizedDescription, privacy: .public)")
         if let i = model?.messages[room]?.firstIndex(where: { $0.id == row.id }) {
           model?.messages[room]?[i].send = .failed
-        } else if let i = model?.messages[room]?.firstIndex(where: { Self.sentFrom($0, row) }) {
+        } else if let i = model?.messages[room]?.firstIndex(where: { $0.local == row.id }) {
           // its record came while it was sent, so it was written: a blind peer may not have it yet
           model?.messages[room]?[i].send = .waiting
           pollHeld()
@@ -773,13 +775,11 @@ extension Client {
   // someone deleted, leaves it. Built once: a room read back to its first message holds thousands of rows
   static func rows(_ before: [MessageRow], _ page: [MessageRow]) -> [MessageRow] {
     let waiting = Set(before.filter { $0.send == .waiting }.map(\.id))
-    let newest = newestShown(before)
     var list = before.filter { $0.send == .sending || $0.send == .failed }
-    let kept = list.count
     var at = Dictionary(list.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     for var row in page {
       if waiting.contains(row.id) { row.send = .waiting }
-      if let i = at[row.id] ?? pending(row, in: list[..<kept], after: newest) {
+      if let i = at[row.id] ?? row.local.flatMap({ at[$0] }) {
         replace(&list, i, row)
         at[row.id] = i
       } else {
@@ -790,37 +790,24 @@ extension Client {
     return list.sorted { $0.at < $1.at }
   }
 
-  // a row over the one of its id, or over the pending row it was sent from
+  // a row over the one of its id, or over the pending row this watch sent it from
   static func place(_ row: MessageRow, in list: inout [MessageRow]) {
-    if let i = list.firstIndex(where: { $0.id == row.id }) ?? pending(row, in: list[...], after: newestShown(list)) {
+    if let i = list.firstIndex(where: { $0.id == row.id }) ?? row.local.flatMap({ local in list.firstIndex { $0.id == local } }) {
       replace(&list, i, row)
     } else {
       list.append(row)
     }
   }
 
-  // the row a message of this watch shows as while it is sent, before the worklet has said its id: only a record
-  // after every one the room showed takes it, never an older one with the same words; in a room that showed none,
-  // its send replaces it
-  private static func pending(_ row: MessageRow, in rows: ArraySlice<MessageRow>, after newest: String) -> Int? {
-    guard row.mine, row.line == nil, !newest.isEmpty, row.id > newest else { return nil }
-    return rows.firstIndex { $0.id.hasPrefix("local-") && $0.send == .sending && $0.body == row.body }
-  }
-
-  // ids are in the order the room's records give them
-  private static func newestShown(_ rows: [MessageRow]) -> String {
-    rows.filter { $0.line == nil && !$0.id.hasPrefix("local-") }.map(\.id).max() ?? ""
-  }
-
-  // the record that took a pending row's place
-  static func sentFrom(_ record: MessageRow, _ pending: MessageRow) -> Bool {
-    record.mine && record.send == .sending && !record.id.hasPrefix("local-") && record.body == pending.body
-  }
-
-  // a page doesn't know if a blind peer has it, and only its send says when one is sent
+  // a page doesn't know if a blind peer has it, only its send says when one is sent, and the record of a send
+  // that failed was written all the same
   private static func replace(_ list: inout [MessageRow], _ i: Int, _ row: MessageRow) {
     var row = row
-    if list[i].send == .waiting || list[i].send == .sending { row.send = list[i].send }
+    if list[i].send == .waiting || list[i].send == .sending {
+      row.send = list[i].send
+    } else if list[i].send == .failed, row.local == list[i].id {
+      row.send = .waiting
+    }
     list[i] = row
   }
 }

@@ -463,6 +463,24 @@ test('should read again a writer taken as read for having no peer, once a peer c
   t.is(reads.filter((w) => w === b).length, 1)
 })
 
+test('should read again a writer a peer says has more, told while another is read', async (t) => {
+  const first = lateCore(1, { late: 0 })
+  const other = lateCore(1, { late: 0 })
+  first.peers = other.peers = [{ remoteSynced: true, remoteLength: 1 }]
+  const cores = [first, other]
+  const room = roomOf({ get: ({ key }) => cores.find((c) => b4a.equals(key, c.key)) })
+  const a = room._follow(first.key, crypto.randomBytes(32), 0)
+  room._follow(other.key, crypto.randomBytes(32), 0)
+  let reads = 0
+  room._scanFrom = (w) => {
+    if (w === a) return Promise.resolve(reads++ === 0 ? 1 : false)
+    first.peers = [{ remoteSynced: true, remoteLength: 2 }]
+    return Promise.resolve(1)
+  }
+  t.absent(await room._scanAll(), 'no write goes out on what was read before')
+  t.is(reads, 2)
+})
+
 test(
   'should end a reading whose peer never answers, so the next one starts fresh',
   { timeout: 60000 },
@@ -960,6 +978,38 @@ test(
     t.ok(waited >= 19000 && waited < 30000, Math.round(waited / 1000) + ' s')
   }
 )
+
+test('should not take a writer as read whose peer said it has more and then left', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  core.peers = [{}]
+  core.update = () => {
+    core.length = 4
+    core.peers = []
+    return Promise.resolve(true)
+  }
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  const w = room._follow(core.key, crypto.randomBytes(32), 0)
+  w.scanned = 2
+  t.is(await room._scanFrom(w), false, 'the blocks it said it has are still unread')
+  t.ok(w.alone, 'and it is read again once a peer comes')
+})
+
+test('should not take a writer as read at one peer’s length while another has more', async (t) => {
+  const core = lateCore(2, { late: 0 })
+  core.peers = [
+    { remoteSynced: true, remoteLength: 2 },
+    { remoteSynced: true, remoteLength: 3 }
+  ]
+  core.update = () => Promise.resolve(true)
+  const room = roomOf(storeOf(core))
+  room.data.scanned = {}
+  const w = room._follow(core.key, crypto.randomBytes(32), 0)
+  w.scanned = 2
+  t.is(await room._scanFrom(w), false, 'the third is still to come')
+  core.peers.pop()
+  t.is(await room._scanFrom(w), 2)
+})
 
 function lockedIn(room, n) {
   const id = '00170000000000' + n + '-0a0b0c0d'

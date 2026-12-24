@@ -17,6 +17,7 @@ function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
   const heard = new Set()
   const shown = new Map() // each room's pin and mute as the app was last told
   let readAt = -Infinity
+  let heardMutes = null // the rooms muted as the gateways were last told
 
   const say = (message) => stream.write(JSON.stringify(message) + '\n')
   const emit = (event, data) => say({ event, data })
@@ -41,6 +42,7 @@ function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
   // each gateway its rooms' topics, and none to one that has no room left
   async function register() {
     if (!token || !push) return
+    heardMutes = mutesOf()
     const by = new Map([[watch.relay, []]])
     for (const relay of registered) by.set(relay, [])
     const heard = (room) => !watch.mutedOf(room.id) && room.standing !== 'removed'
@@ -77,18 +79,27 @@ function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
   function prefsSaid(reading) {
     if (reading !== watch) return
     let listed = false
-    let muted = false
     for (const room of watch.rooms.values()) {
       const told = shown.get(room.id)
       const now = prefsOf(room.id)
       if (!told || (told.pinned === now.pinned && told.muted === now.muted)) continue
-      muted ||= told.muted !== now.muted
       listed = true
       shown.set(room.id, now)
     }
     if (listed) emit('rooms', null)
-    // the gateways' topics follow a mute, so a muted room's pushes stop
-    if (muted) register().catch((err) => emit('error', { message: err.message }))
+    mutesHeard()
+  }
+
+  // the gateways' topics follow a mute, whichever read or listing saw it, so a muted room's pushes stop
+  function mutesHeard() {
+    if (token && push && mutesOf() !== heardMutes) {
+      register().catch((err) => emit('error', { message: err.message }))
+    }
+  }
+
+  function mutesOf() {
+    if (!watch.linked) return ''
+    return [...watch.rooms.keys()].filter((id) => watch.mutedOf(id)).join(',')
   }
 
   function roomOf(id) {
@@ -203,6 +214,7 @@ function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
         pinned: watch.pinnedAt(room.id)
       }))
       for (const { id, pinned, muted } of rooms) shown.set(id, { pinned, muted })
+      mutesHeard()
       readPrefs()
       return rooms
     },
@@ -217,10 +229,9 @@ function serve(stream, open, { push = null, readEvery = READ_EVERY } = {}) {
       return list
     },
 
-    async page({ room: id, limit, before }) {
+    async page({ room: id, limit }) {
       const room = roomOf(id)
-      const asked = { limit, before: typeof before === 'string' ? before : null }
-      const { messages: page, more } = await room.read(asked)
+      const { messages: page, more } = await room.read({ limit })
       // the lines before a full page wait for the page that shows them
       const full = page.length > 0 && page.length === (limit ?? PAGE)
       const since = more && full ? page[page.length - 1].at : 0

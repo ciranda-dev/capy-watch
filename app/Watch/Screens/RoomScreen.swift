@@ -138,7 +138,11 @@ struct RoomScreen: View {
       .task(id: atTop ? messages.count : -1) {
         // only a top that stays in sight: an opening room is in sight at its top until it is laid out at its newest
         try? await Task.sleep(for: .milliseconds(300))
-        if atTop, !Task.isCancelled { onOlder() }
+        // and again while it stays there: a page that failed, or brought nothing yet, is asked again
+        while atTop, !Task.isCancelled {
+          onOlder()
+          try? await Task.sleep(for: .seconds(10))
+        }
       }
       .task(id: focus?.id) {
         // watchOS opens its text input only on a tap: TextFieldLink has no way to open it from code

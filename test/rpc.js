@@ -124,16 +124,6 @@ test('should link, list, read, write and erase over the rpc', SLOW, async (t) =>
   await until(() => synced(ana), 'Ana on the blind peer')
   const { result: page } = await watch.call('page', { room: roomId, limit: 10 })
   t.absent(page.more, 'all of it in one page')
-  const { result: before } = await watch.call('page', {
-    room: roomId,
-    limit: 10,
-    before: page.messages[0].id
-  })
-  t.alike(
-    before.messages.filter((m) => m.kind !== 'line').map((m) => m.id),
-    [page.messages[1].id],
-    'only what is older than the message it is asked before'
-  )
   t.alike(
     page.messages.map((m) => [m.text, m.locked, m.name, m.mine]),
     [
