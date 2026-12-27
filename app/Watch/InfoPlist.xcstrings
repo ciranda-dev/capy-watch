@@ -1,16 +1,108 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "NSMicrophoneUsageDescription" : {
-      "comment" : "Asked on the first tap of the mic button",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Capy records a voice message only while you tap to record, and sends it only when you tap Send." } },
-        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "O Capy grava uma mensagem de voz só enquanto você toca para gravar, e a envia só quando você toca em Enviar." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Capy graba un mensaje de voz solo mientras tocas para grabar, y lo envía solo cuando tocas Enviar." } },
-        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا يسجّل Capy رسالة صوتية إلا حين تنقر للتسجيل، ولا يرسلها إلا حين تنقر على إرسال." } }
+  "sourceLanguage": "en",
+  "strings": {
+    "NSMicrophoneUsageDescription": {
+      "comment": "Asked on the first tap of the mic button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy records a voice message only while you tap to record, and sends it only when you tap Send."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Capy grava uma mensagem de voz só enquanto você toca para gravar, e a envia só quando você toca em Enviar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy graba un mensaje de voz solo mientras tocas para grabar, y lo envía solo cuando tocas Enviar."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يسجّل Capy رسالة صوتية إلا حين تنقر للتسجيل، ولا يرسلها إلا حين تنقر على إرسال."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有在你点按录音期间，Capy 才会录制语音消息；只有当你点按“发送”时，才会把它发送出去。"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy enregistre un message vocal uniquement pendant que vous touchez pour enregistrer, et ne l’envoie que lorsque vous touchez Envoyer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy registra un messaggio vocale solo mentre tocchi per registrare, e lo invia solo quando tocchi Invia."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy nimmt eine Sprachnachricht nur auf, während du zum Aufnehmen tippst, und sendet sie erst, wenn du auf „Senden“ tippst."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy neemt een spraakbericht alleen op terwijl je tikt om op te nemen, en verstuurt het alleen als je op Versturen tikt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy nagrywa wiadomość głosową tylko wtedy, gdy stukniesz, aby nagrywać, i wysyła ją tylko po stuknięciu Wyślij."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy записывает голосовое сообщение, только пока вы нажимаете для записи, и отправляет его, только когда вы нажимаете «Отправить»."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy записує голосове повідомлення лише тоді, коли ви торкаєтеся, щоб записати, і надсилає його лише тоді, коли ви торкаєтеся «Надіслати»."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy sesli mesajı yalnızca siz kaydetmek için dokunduğunuz süre boyunca kaydeder ve yalnızca Gönder’e dokunduğunuzda gönderir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capyが音声メッセージを録音するのは、タップして録音している間だけです。送信されるのは「送信」をタップしたときだけです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy는 녹음하려고 탭한 동안에만 음성 메시지를 녹음하며, 보내기를 탭할 때만 전송합니다."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capy वॉइस मैसेज सिर्फ़ तब रिकॉर्ड करता है जब आप रिकॉर्ड करने के लिए टैप करते हैं, और उसे सिर्फ़ तब भेजता है जब आप भेजें पर टैप करते हैं।"
+          }
+        }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

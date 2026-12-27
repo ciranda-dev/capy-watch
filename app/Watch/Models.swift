@@ -1,7 +1,7 @@
 import Foundation
 
 enum Language: String, CaseIterable, Identifiable {
-  case en, ptBR = "pt-BR", es, ar
+  case en, ptBR = "pt-BR", es, ar, zhHans = "zh-Hans", fr, it, de, nl, pl, ru, uk, tr, ja, ko, hi
   var id: String { rawValue }
   var isRTL: Bool { self == .ar }
   // Each language in its own words, never translated (the way back is readable in any language)
@@ -11,6 +11,18 @@ enum Language: String, CaseIterable, Identifiable {
     case .ptBR: return "Português"
     case .es: return "Español"
     case .ar: return "العربية"
+    case .zhHans: return "简体中文"
+    case .fr: return "Français"
+    case .it: return "Italiano"
+    case .de: return "Deutsch"
+    case .nl: return "Nederlands"
+    case .pl: return "Polski"
+    case .ru: return "Русский"
+    case .uk: return "Українська"
+    case .tr: return "Türkçe"
+    case .ja: return "日本語"
+    case .ko: return "한국어"
+    case .hi: return "हिन्दी"
     }
   }
 }
@@ -257,7 +269,8 @@ enum When {
     let f = DateFormatter()
     f.locale = locale
     f.setLocalizedDateFormatFromTemplate(ago < 7 ? "EEEE" : "MMMMdyyyy")
-    return f.string(from: at).capitalized(with: locale)
+    let day = f.string(from: at)
+    return ago < 7 ? day.capitalized(with: locale) : day
   }
 
   static func sameDay(_ a: Date, _ b: Date, calendar: Calendar = .current) -> Bool {

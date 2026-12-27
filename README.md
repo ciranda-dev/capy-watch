@@ -1,5 +1,7 @@
 <h1 align="center">Capy for Apple Watch</h1>
 
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+
 <p align="center">Capy on your wrist: read your rooms, open the messages and reply as yourself, with no iPhone nearby.</p>
 
 <p align="center">
@@ -14,6 +16,7 @@
 - **Straight to your rooms.** Once linked, it opens on your rooms, each with its organization's name, and rooms you join later on another device come to the watch too.
 - **Who is free.** Each sender's status under their name, until it clears.
 - **Your contacts.** Your contacts are listed on the watch; start a chat or answer a request on your iPhone.
+- **Your language.** English, Português, Español, العربية, 简体中文, Français, Italiano, Deutsch, Nederlands, Polski, Русский, Українська, Türkçe, 日本語, 한국어 and हिन्दी.
 - **Peer to peer like the rest of Capy.** It reads each room from the blind peers that keep it and writes as a light writer that your other devices take in. [`DESIGN.md`](DESIGN.md) says how, what it checks and what it can't.
 
 All of it is JavaScript running in [Bare](https://github.com/holepunchto/bare) with QuickJS-NG on watchOS; Swift is only
@@ -24,7 +27,7 @@ media (the microphone, Opus, WebP).
 
 | System              | Version | Status |
 | ------------------- | ------- | ------ |
-| watchOS 10 or later | 0.1.3   | Beta   |
+| watchOS 10 or later | 0.1.4   | Beta   |
 
 ## Install
 
