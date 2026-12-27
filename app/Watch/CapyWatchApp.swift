@@ -22,6 +22,8 @@ struct CapyWatchApp: App {
           // a gallery screenshot draws samples, and a test run starts nothing
           if Gallery.name != nil || hostsTests { return }
           #endif
+          // a language picked before 0.1.4 isn't in AppleLanguages yet
+          if let picked = Settings.language { Settings.language = picked }
           Client.shared.start(model)
         }
     }
