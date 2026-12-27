@@ -13,12 +13,105 @@ struct Flag: View {
       case .ptBR: brazil(&context)
       case .es: spain(&context)
       case .ar: arabLeague(&context)
+      case .zhHans: china(&context)
+      case .fr: columns(&context, "#0055a4", "#ffffff", "#ef4135")
+      case .it: columns(&context, "#009246", "#ffffff", "#ce2b37")
+      case .de: rows(&context, "#000000", "#dd0000", "#ffce00")
+      case .nl: rows(&context, "#ae1c28", "#ffffff", "#21468b")
+      case .pl: rows(&context, "#ffffff", "#dc143c")
+      case .ru: rows(&context, "#ffffff", "#0039a6", "#d52b1e")
+      case .uk: rows(&context, "#0057b7", "#ffd700")
+      case .tr: turkey(&context)
+      case .ja: japan(&context)
+      case .ko: korea(&context)
+      case .hi: india(&context)
       }
     }
     .frame(width: size, height: size)
     .clipShape(Circle())
     .accessibilityHidden(language != .ar)
     .accessibilityLabel(language == .ar ? Text(verbatim: "Arabic (Modern Standard)") : Text(verbatim: ""))
+  }
+
+  private func rows(_ c: inout GraphicsContext, _ colors: String...) {
+    let height = 48 / CGFloat(colors.count)
+    for (i, color) in colors.enumerated() {
+      c.fill(SVGPath.rect(0, CGFloat(i) * height, 48, height), with: .color(Tokens.hex(color)))
+    }
+  }
+
+  private func columns(_ c: inout GraphicsContext, _ colors: String...) {
+    let width = 48 / CGFloat(colors.count)
+    for (i, color) in colors.enumerated() {
+      c.fill(SVGPath.rect(CGFloat(i) * width, 0, width, 48), with: .color(Tokens.hex(color)))
+    }
+  }
+
+  private func china(_ c: inout GraphicsContext) {
+    c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(Tokens.hex("#de2910")))
+    let stars = [
+      "M16.0 12.4L17.7 17.7L23.2 17.7L18.8 20.9L20.5 26.1L16.0 22.9L11.5 26.1L13.2 20.9L8.8 17.7L14.3 17.7Z",
+      "M27.9 8.6L27.8 10.4L29.6 11.1L27.8 11.6L27.7 13.5L26.7 11.9L24.8 12.5L26.0 11.0L25.0 9.4L26.7 10.0Z",
+      "M33.3 14.2L32.5 15.8L33.8 17.2L32.0 16.9L31.1 18.6L30.8 16.7L28.9 16.4L30.6 15.5L30.3 13.7L31.7 15.0Z",
+      "M31.5 19.9L32.1 21.7L34.0 21.7L32.4 22.8L33.0 24.6L31.5 23.5L30.0 24.6L30.6 22.8L29.0 21.7L30.9 21.7Z",
+      "M27.9 25.1L27.8 26.9L29.6 27.6L27.8 28.1L27.7 30.0L26.7 28.4L24.8 29.0L26.0 27.5L25.0 25.9L26.7 26.5Z",
+    ]
+    for star in stars { c.fill(SVGPath.path(star), with: .color(Tokens.hex("#ffde00"))) }
+  }
+
+  private func turkey(_ c: inout GraphicsContext) {
+    let red = Tokens.hex("#e30a17")
+    c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(red))
+    c.fill(SVGPath.circle(19.5, 24, 10.5), with: .color(.white))
+    c.fill(SVGPath.circle(22.1, 24, 8.4), with: .color(red))
+    c.fill(
+      SVGPath.path("M27.0 24.0L30.5 22.9L30.5 19.2L32.6 22.2L36.0 21.1L33.9 24.0L36.0 26.9L32.6 25.8L30.5 28.8L30.5 25.1Z"),
+      with: .color(.white))
+  }
+
+  private func japan(_ c: inout GraphicsContext) {
+    c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(.white))
+    c.fill(SVGPath.circle(24, 24, 12.5), with: .color(Tokens.hex("#bc002d")))
+  }
+
+  private func korea(_ c: inout GraphicsContext) {
+    c.fill(SVGPath.rect(0, 0, 48, 48), with: .color(.white))
+    let turned = { (context: GraphicsContext, degrees: Double) -> GraphicsContext in
+      var context = context
+      context.translateBy(x: 24, y: 24)
+      context.rotate(by: .degrees(degrees))
+      context.translateBy(x: -24, y: -24)
+      return context
+    }
+    let middle = turned(c, 33.7)
+    middle.fill(SVGPath.circle(24, 24, 9.6), with: .color(Tokens.hex("#cd2e3a")))
+    middle.fill(
+      SVGPath.path("M14.4 24A4.8 4.8 0 0 0 24 24A4.8 4.8 0 0 1 33.6 24A9.6 9.6 0 0 1 14.4 24Z"),
+      with: .color(Tokens.hex("#0047a0")))
+    let bars = [
+      (33.7, "M5.6 20.2v7.6M8.1 20.2v7.6M10.6 20.2v7.6"),
+      (-33.7, "M5.6 20.2v7.6M8.1 20.2v3.3M8.1 24.5v3.3M10.6 20.2v7.6"),
+      (146.3, "M5.6 20.2v3.3M5.6 24.5v3.3M8.1 20.2v7.6M10.6 20.2v3.3M10.6 24.5v3.3"),
+      (213.7, "M5.6 20.2v3.3M5.6 24.5v3.3M8.1 20.2v3.3M8.1 24.5v3.3M10.6 20.2v3.3M10.6 24.5v3.3"),
+    ]
+    for (degrees, bar) in bars {
+      turned(c, degrees).stroke(SVGPath.path(bar), with: .color(.black), style: StrokeStyle(lineWidth: 1.6))
+    }
+  }
+
+  private func india(_ c: inout GraphicsContext) {
+    rows(&c, "#ff9933", "#ffffff", "#138808")
+    let navy = Tokens.hex("#000080")
+    c.stroke(SVGPath.circle(24, 24, 6), with: .color(navy), style: StrokeStyle(lineWidth: 1.3))
+    let spokes = [
+      "M18.0 24.0L30.0 24.0",
+      "M18.8 21.0L29.2 27.0",
+      "M21.0 18.8L27.0 29.2",
+      "M24.0 18.0L24.0 30.0",
+      "M27.0 18.8L21.0 29.2",
+      "M29.2 21.0L18.8 27.0",
+    ]
+    for spoke in spokes { c.stroke(SVGPath.path(spoke), with: .color(navy), style: StrokeStyle(lineWidth: 0.6)) }
   }
 
   private func us(_ c: inout GraphicsContext) {

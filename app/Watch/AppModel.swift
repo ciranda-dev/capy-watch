@@ -78,8 +78,13 @@ enum Settings {
   static var language: Language? {
     get { UserDefaults.standard.string(forKey: languageKey).flatMap(Language.init(rawValue:)) }
     set {
-      if let newValue { UserDefaults.standard.set(newValue.rawValue, forKey: languageKey) } else {
+      // AppleLanguages is what String(localized:) reads, from the next launch
+      if let newValue {
+        UserDefaults.standard.set(newValue.rawValue, forKey: languageKey)
+        UserDefaults.standard.set([newValue.rawValue], forKey: "AppleLanguages")
+      } else {
         UserDefaults.standard.removeObject(forKey: languageKey)
+        UserDefaults.standard.removeObject(forKey: "AppleLanguages")
       }
     }
   }

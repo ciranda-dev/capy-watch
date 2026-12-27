@@ -41,7 +41,7 @@ final class LaunchTests: XCTestCase {
   }
 
   func testTheRoomsSpokenStateIsInEachLanguage() throws {
-    for (language, pinned, muted) in [("pt-BR", "fixada", "silenciada"), ("es", "fijada", "silenciada"), ("ar", "مثبتة", "مكتومة")] {
+    for (language, pinned, muted) in [("pt-BR", "fixada", "silenciada"), ("es", "fijada", "silenciada"), ("ar", "مثبتة", "مكتومة"), ("zh-Hans", "已置顶", "已免打扰")] {
       let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), language)
       let bundle = try XCTUnwrap(Bundle(path: path))
       XCTAssertEqual(bundle.localizedString(forKey: "pinned", value: nil, table: nil), pinned, language)
