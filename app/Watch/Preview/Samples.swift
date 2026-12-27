@@ -235,7 +235,9 @@ struct ComponentsSheet: View {
         HStack(spacing: 8) {
           ForEach([IconName.mic, .camera, .image, .document, .code, .globe, .settings, .watch], id: \.self) { CapyIcon($0, size: 16) }
         }
-        HStack(spacing: 8) { ForEach(Language.allCases) { Flag(language: $0, size: 22) } }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 22), spacing: 8)]) {
+          ForEach(Language.allCases) { Flag(language: $0, size: 22) }
+        }
         CapyCard(tone: .success) { Text(verbatim: "A success card").font(Type.small) }
         CapyCard(tone: .warning) { Text(verbatim: "A warning card").font(Type.small) }
         DayPill(text: "Today")
